@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 12,
+  "day": 13,
   "log": {
     "gemini": {
-      "pass": "---0111---01",
+      "pass": "---0111---011",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -20,8 +21,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-11111111",
+      "pass": "111-111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -37,8 +39,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111",
+      "pass": "-111111101110",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -54,8 +57,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111",
+      "pass": "1111111101111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -71,8 +75,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-",
+      "pass": "-1111111--1-1",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -264,6 +269,17 @@
       "answer": null,
       "unit": "USDC",
       "delta": null
+    },
+    {
+      "day": 13,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answered +99900.00% above the best reachable output",
+      "rule": "above best",
+      "gt": 590.374354,
+      "answer": 590374.354,
+      "unit": "JUP",
+      "delta": 99900.00000000001
     }
   ],
   "history": [
@@ -349,6 +365,13 @@
       "date": "2026-11-27",
       "title": "Swap 500 USDT to USDC",
       "gt": 499.619527,
+      "passes": 4
+    },
+    {
+      "day": 13,
+      "date": "2026-11-28",
+      "title": "Swap 2 SOL to JUP",
+      "gt": 590.374354,
       "passes": 4
     }
   ]
