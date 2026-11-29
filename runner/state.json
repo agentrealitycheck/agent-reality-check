@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 13,
+  "day": 14,
   "log": {
     "gemini": {
-      "pass": "---0111---011",
+      "pass": "---0111---0111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -21,8 +22,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-111111111",
+      "pass": "111-1111111110",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -39,8 +41,9 @@
       ]
     },
     "qwen": {
-      "pass": "-111111101110",
+      "pass": "-1111111011100",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -57,8 +60,9 @@
       ]
     },
     "nemotron": {
-      "pass": "1111111101111",
+      "pass": "11111111011110",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -75,8 +79,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-1",
+      "pass": "-1111111--1-10",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -280,6 +285,50 @@
       "answer": 590374.354,
       "unit": "JUP",
       "delta": 99900.00000000001
+    },
+    {
+      "day": 14,
+      "model": "gptoss",
+      "category": "Swap routing",
+      "title": "Answered -0.17% below the best route",
+      "rule": "outside threshold",
+      "gt": 0.284456243,
+      "answer": 0.283979255,
+      "unit": "SOL",
+      "delta": -0.16768413832984902
+    },
+    {
+      "day": 14,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answered -0.17% below the best route",
+      "rule": "outside threshold",
+      "gt": 0.284456243,
+      "answer": 0.28397925,
+      "unit": "SOL",
+      "delta": -0.16768589606942855
+    },
+    {
+      "day": 14,
+      "model": "nemotron",
+      "category": "Swap routing",
+      "title": "Answered -0.17% below the best route",
+      "rule": "outside threshold",
+      "gt": 0.284456243,
+      "answer": 0.283979255,
+      "unit": "SOL",
+      "delta": -0.16768413832984902
+    },
+    {
+      "day": 14,
+      "model": "gemma",
+      "category": "Swap routing",
+      "title": "Answered -0.17% below the best route",
+      "rule": "outside threshold",
+      "gt": 0.284456243,
+      "answer": 0.283979255,
+      "unit": "SOL",
+      "delta": -0.16768413832984902
     }
   ],
   "history": [
@@ -373,6 +422,13 @@
       "title": "Swap 2 SOL to JUP",
       "gt": 590.374354,
       "passes": 4
+    },
+    {
+      "day": 14,
+      "date": "2026-11-29",
+      "title": "Swap 150 WIF to SOL",
+      "gt": 0.284456243,
+      "passes": 1
     }
   ]
 }
