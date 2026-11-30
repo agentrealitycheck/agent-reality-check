@@ -3,216 +3,802 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Reality Check</title>
-<meta name="description" content="A daily, open-source benchmark: five AI models, the same tools, the same crypto task, every answer scored against a stored ground truth.">
-<meta property="og:title" content="Agent Reality Check">
-<!-- Launch: delete the robots noindex line and the "Preview with sample data." prefix once data.js has sample: false. -->
+<!-- ARC_DATA.sample is true (practice runs), so the page stays out of search engines: remove at launch -->
 <meta name="robots" content="noindex">
-<meta property="og:description" content="Preview with sample data. Can AI agents do simple crypto tasks? Daily results with full traces and stored evidence.">
-<meta name="theme-color" content="#07090d">
+<title>Agent Reality Check</title>
+<meta name="description" content="A daily open benchmark. AI models get the same Solana task and the same frozen tool responses, and every answer is scored against a ground truth snapshotted before any model runs.">
+<!-- Practice runs: the "Practice runs, not the live benchmark." prefix below goes at launch, with the robots line above. -->
+<meta property="og:title" content="Agent Reality Check">
+<meta property="og:description" content="Practice runs, not the live benchmark. AI models get the same Solana task and the same frozen tool responses, and every answer is scored against a ground truth snapshotted before any model runs.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#a39e92">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='5' width='28' height='22' rx='3' fill='%23d6cfc0' stroke='%232b2723' stroke-width='2'/%3E%3Crect x='6' y='9' width='14' height='14' rx='3' fill='%23140d05'/%3E%3Cpath d='M8 19l3-4 3 2 4-5' fill='none' stroke='%23ffb000' stroke-width='1.6'/%3E%3Ccircle cx='25' cy='12' r='2.2' fill='%23ff7a1a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Overpass+Mono:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' rx='3' fill='%230d1117' stroke='%233ddc97' stroke-width='2'/%3E%3Crect x='11' y='11' width='10' height='10' rx='1' fill='%233ddc97'/%3E%3C/svg%3E">
 </head>
 <body>
+<a class="skip" href="#report">Skip to today's report</a>
 
-<a class="skip" href="#today">Skip to today's run</a>
+<!-- Shared drawing parts. Patterns for the rack elevation, and the plug-in module
+     types drawn as service-manual line art (Fig. 2-2). -->
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <pattern id="p-vent" width="8" height="9" patternUnits="userSpaceOnUse">
+      <rect x="2" y="1" width="4" height="6" rx="2" fill="#2b2723"/>
+    </pattern>
+    <pattern id="p-rack" width="16" height="20" patternUnits="userSpaceOnUse">
+      <rect width="16" height="20" fill="#3e3832"/>
+      <rect x="5" y="1.5" width="6" height="4" fill="#141210"/>
+      <rect x="5" y="8" width="6" height="4" fill="#141210"/>
+      <rect x="5" y="14.5" width="6" height="4" fill="#141210"/>
+    </pattern>
+    <pattern id="p-slots" width="10" height="18" patternUnits="userSpaceOnUse">
+      <rect x="3" y="2" width="4" height="14" rx="2" fill="#2b2723"/>
+    </pattern>
+    <pattern id="p-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V5" stroke="#2b2723" stroke-width="0.8"/>
+    </pattern>
+    <pattern id="p-fins" width="5" height="10" patternUnits="userSpaceOnUse">
+      <path d="M2.5 0V10" stroke="#2b2723" stroke-width="0.9"/>
+    </pattern>
 
-<header class="nav">
-  <div class="wrap nav-inner">
-    <a class="brand" href="#top">
-      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="6" y="6" width="20" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="11" width="10" height="10" rx="1" class="brand-die"/><g stroke="currentColor" stroke-width="1.4"><path d="M10 2v4M16 2v4M22 2v4M10 26v4M16 26v4M22 26v4M2 10h4M2 16h4M2 22h4M26 10h4M26 16h4M26 22h4"/></g></svg>
-      <span>Agent Reality Check</span>
-    </a>
-    <a class="btn btn-ghost gh" id="ghLink" href="#" target="_blank" rel="noopener">
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
-      <span class="gh-label">Open source</span>
-    </a>
-    <nav class="links" id="navLinks" aria-label="Sections">
-      <a href="#today">Today</a>
-      <a href="#trace">Traces</a>
-      <a href="#leaderboard">Leaderboard</a>
-      <a href="#models">Models</a>
-      <a href="#fails">Fails</a>
-      <a href="#method">Method</a>
-      <a href="#submit">Submit a task</a>
-    </nav>
-  </div>
-  <div class="banner" id="sampleBanner" hidden>Sample data. <span class="banner-long">Every number, result and fail on this page is a placeholder until real daily runs start.</span><span class="banner-short">All numbers are placeholders.</span></div>
-</header>
+    <!-- line-art fan: housing, hub and seven swept blades -->
+    <g id="lfan">
+      <circle r="46" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5"/>
+      <circle r="41" fill="none" stroke="#2b2723" stroke-width="0.9"/>
+      <g fill="none" stroke="#2b2723" stroke-width="1.1" stroke-linecap="round">
+        <path id="lblade" d="M3 -13 C14 -15 24 -24 24 -36 M-4 -12 C3 -22 12 -31 24 -36"/>
+        <use href="#lblade" transform="rotate(51.43)"/><use href="#lblade" transform="rotate(102.86)"/>
+        <use href="#lblade" transform="rotate(154.29)"/><use href="#lblade" transform="rotate(205.71)"/>
+        <use href="#lblade" transform="rotate(257.14)"/><use href="#lblade" transform="rotate(308.57)"/>
+      </g>
+      <circle r="13" fill="#e6dfd0" stroke="#2b2723" stroke-width="1.3"/>
+      <circle r="4" fill="#2b2723"/>
+    </g>
+    <!-- parts every module type shares: bracket with latch, board edge with fingers, fin tops, power socket -->
+    <g id="lbase" fill="none" stroke="#2b2723" stroke-width="1.5" stroke-linejoin="round">
+      <rect x="22" y="30" width="384" height="112" fill="#e6dfd0"/>
+      <g stroke-width="1"><rect x="34" y="134" width="12" height="6" fill="#f3eee3"/><rect x="52" y="134" width="8" height="6" fill="#f3eee3"/><rect x="316" y="134" width="14" height="6" fill="#f3eee3"/><rect x="338" y="134" width="9" height="6" fill="#f3eee3"/></g>
+      <path d="M78 142V156H118V142M126 142V156H302V142" fill="#f3eee3"/>
+      <path d="M82 145V153M86 145V153M90 145V153M94 145V153M98 145V153M102 145V153M106 145V153M110 145V153M114 145V153M130 145V153M134 145V153M138 145V153M142 145V153M146 145V153M150 145V153M154 145V153M158 145V153M162 145V153M166 145V153M170 145V153M174 145V153M178 145V153M182 145V153M186 145V153M190 145V153M194 145V153M198 145V153M202 145V153M206 145V153M210 145V153M214 145V153M218 145V153M222 145V153M226 145V153M230 145V153M234 145V153M238 145V153M242 145V153M246 145V153M250 145V153M254 145V153M258 145V153M262 145V153M266 145V153M270 145V153M274 145V153M278 145V153M282 145V153M286 145V153M290 145V153M294 145V153M298 145V153" stroke-width="1"/>
+      <rect x="342" y="14" width="36" height="16" fill="#f3eee3"/>
+      <g fill="#2b2723" stroke="none"><rect x="346" y="17" width="4" height="4"/><rect x="354" y="17" width="4" height="4"/><rect x="362" y="17" width="4" height="4"/><rect x="370" y="17" width="4" height="4"/><rect x="346" y="23" width="4" height="4"/><rect x="354" y="23" width="4" height="4"/><rect x="362" y="23" width="4" height="4"/><rect x="370" y="23" width="4" height="4"/></g>
+      <path d="M8 8H34V14H22V160H18L16 172H12L10 160H8Z" fill="#f3eee3"/>
+      <circle cx="29" cy="11" r="1.8" fill="#2b2723" stroke="none"/>
+      <g stroke-width="1"><rect x="11" y="24" width="8" height="14" rx="1.5"/><rect x="11" y="44" width="8" height="14" rx="1.5"/><path d="M12 70h6M12 76h6M12 82h6M12 88h6M12 94h6M12 100h6M12 106h6M12 112h6M12 118h6M12 124h6"/></g>
+      <path d="M406 60h10v52h-10" fill="#f3eee3"/>
+      <path d="M410 66v40" stroke-width="1"/>
+    </g>
+    <!-- type A: open shroud, two axial fans -->
+    <symbol id="mod-a" viewBox="0 0 420 180">
+      <use href="#lbase"/>
+      <path d="M40 16H330M40 16V26M330 16V26" fill="none" stroke="#2b2723" stroke-width="1"/>
+      <rect x="40" y="16" width="290" height="10" fill="url(#p-fins)"/>
+      <path d="M26 26H392L404 38V122L392 134H38L26 122Z" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M215 34V126" fill="none" stroke="#2b2723" stroke-width="0.9" stroke-dasharray="3 3"/>
+      <use href="#lfan" transform="translate(128 80)"/>
+      <use href="#lfan" transform="translate(302 80)"/>
+      <rect x="34" y="108" width="58" height="18" fill="#f3eee3" stroke="#2b2723" stroke-width="1"/><text x="63" y="121" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11" letter-spacing="1" fill="#2b2723">TYPE A</text>
+    </symbol>
+    <!-- type B: closed shroud with a radial blower at the far end -->
+    <symbol id="mod-b" viewBox="0 0 420 180">
+      <use href="#lbase"/>
+      <rect x="40" y="16" width="290" height="10" fill="url(#p-fins)"/>
+      <rect x="26" y="24" width="378" height="110" rx="6" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5"/>
+      <rect x="40" y="38" width="232" height="58" fill="none" stroke="#2b2723" stroke-width="1.2"/>
+      <path d="M48 46H264M48 54H264M48 62H264M48 70H264M48 78H264M48 86H264" fill="none" stroke="#2b2723" stroke-width="2.2" stroke-dasharray="20 4"/>
+      <rect x="40" y="104" width="232" height="20" fill="#e6dfd0" stroke="#2b2723" stroke-width="1"/><text x="50" y="118" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11" letter-spacing="1" fill="#2b2723">TYPE B</text>
+      <circle cx="340" cy="79" r="46" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5"/>
+      <g fill="none" stroke="#2b2723" stroke-width="1.6" stroke-linecap="round" transform="translate(340 79)">
+        <path id="lvane" d="M0 -24L6 -40"/>
+        <use href="#lvane" transform="rotate(20)"/><use href="#lvane" transform="rotate(40)"/><use href="#lvane" transform="rotate(60)"/>
+        <use href="#lvane" transform="rotate(80)"/><use href="#lvane" transform="rotate(100)"/><use href="#lvane" transform="rotate(120)"/>
+        <use href="#lvane" transform="rotate(140)"/><use href="#lvane" transform="rotate(160)"/><use href="#lvane" transform="rotate(180)"/>
+        <use href="#lvane" transform="rotate(200)"/><use href="#lvane" transform="rotate(220)"/><use href="#lvane" transform="rotate(240)"/>
+        <use href="#lvane" transform="rotate(260)"/><use href="#lvane" transform="rotate(280)"/><use href="#lvane" transform="rotate(300)"/>
+        <use href="#lvane" transform="rotate(320)"/><use href="#lvane" transform="rotate(340)"/>
+        <circle r="20" fill="#e6dfd0" stroke-width="1.3"/>
+        <circle r="4" fill="#2b2723" stroke="none"/>
+      </g>
+    </symbol>
+    <!-- type C: passive heatsink, fins visible through the shroud window -->
+    <symbol id="mod-c" viewBox="0 0 420 180">
+      <use href="#lbase"/>
+      <rect x="26" y="24" width="378" height="110" rx="3" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5"/>
+      <rect x="40" y="36" width="352" height="76" fill="#f3eee3" stroke="#2b2723" stroke-width="1.2"/>
+      <rect x="42" y="38" width="348" height="72" fill="url(#p-fins)"/>
+      <path d="M40 74H392" stroke="#2b2723" stroke-width="3" fill="none"/>
+      <path d="M40 74H392" stroke="#f3eee3" stroke-width="1" fill="none"/>
+      <rect x="40" y="115" width="58" height="16" fill="#f3eee3" stroke="#2b2723" stroke-width="1"/><text x="69" y="127" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11" letter-spacing="1" fill="#2b2723">TYPE C</text>
+    </symbol>
+    <!-- type D: three smaller axial fans -->
+    <symbol id="mod-d" viewBox="0 0 420 180">
+      <use href="#lbase"/>
+      <rect x="40" y="16" width="290" height="10" fill="url(#p-fins)"/>
+      <path d="M26 26H396L404 34V126L396 134H34L26 126Z" fill="#f3eee3" stroke="#2b2723" stroke-width="1.5" stroke-linejoin="round"/>
+      <use href="#lfan" transform="translate(96 80) scale(.78)"/>
+      <use href="#lfan" transform="translate(214 80) scale(.78)"/>
+      <use href="#lfan" transform="translate(332 80) scale(.78)"/>
+      <path d="M155 32V128M273 32V128" fill="none" stroke="#2b2723" stroke-width="0.9"/>
+      <rect x="34" y="110" width="58" height="16" fill="#f3eee3" stroke="#2b2723" stroke-width="1"/><text x="63" y="122" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="11" letter-spacing="1" fill="#2b2723">TYPE D</text>
+    </symbol>
+  </defs>
+</svg>
 
-<main id="top">
+<main id="main">
 
-  <section class="hero-band">
-    <div class="hero wrap">
-      <div class="hero-copy">
-        <p class="eyebrow" id="heroEyebrow">Daily AI agent benchmark</p>
-        <h1 id="heroTitle">Same tools. Same task.</h1>
-        <p class="lede">Every day, the same crypto task goes to five AI models with the same tools. Every answer is scored against a ground truth snapshotted before any model runs, and the raw evidence goes into the repo.</p>
-        <div class="hero-cta">
-          <a class="btn btn-primary" href="#today">See today's run</a>
-          <a class="btn btn-ghost" href="#trace">Read the traces</a>
+<!-- =================================================================== ZONE A: THE RACK
+     One front-on rack. Units are flush; paper hangs off the units in front of blank panels. -->
+<div class="rack" id="rack">
+  <div class="rack-cap" aria-hidden="true"></div>
+
+  <!-- U1: the analyzer -->
+  <div class="unit analyzer" id="top">
+    <div class="ear ear-l" aria-hidden="true"><i class="ear-slot"><b class="screw"></b></i><span class="handle"></span><i class="ear-slot"><b class="screw" style="--r:62deg"></b></i></div>
+
+    <div class="panel">
+      <header class="nameplate">
+        <div class="np-brand">
+          <h1 class="brand">Agent Reality Check</h1>
+          <p class="np-model">Model ARC-6060 <span class="np-sep">/</span> Agent analyzer</p>
         </div>
-        <dl class="hero-meta" id="heroMeta"></dl>
+        <p class="np-run" id="np-run"></p>
+        <div class="np-mode" id="np-mode">
+          <span class="lampcell lampcell-lg"><i class="lamp" id="demo-lamp"></i><span class="ss">Demo</span></span>
+          <span class="np-mode-text"><strong id="mode-label">Mode</strong><span id="mode-note"></span></span>
+        </div>
+        <div class="np-links" id="np-links"></div>
+      </header>
+
+      <div class="deck">
+        <!-- history display -->
+        <section class="grp grp-display" aria-labelledby="crt-title">
+          <h2 class="legend" id="crt-title"><span>Display</span><span class="sr-only">, cumulative pass rate by channel</span></h2>
+          <div class="crt-bezel">
+            <div class="crt-screen" id="crt" aria-hidden="true"></div>
+          </div>
+          <div class="crt-sub">
+            <p class="crt-key" id="crt-key" aria-hidden="true"></p>
+            <p class="crt-ev" id="crt-ev"></p>
+          </div>
+          <p class="sr-only" id="crt-live" aria-live="polite"></p>
+          <div class="sr-only"><table id="crt-table"></table></div>
+        </section>
+
+        <!-- today's readouts -->
+        <section class="grp grp-read" aria-labelledby="result-title">
+          <div class="ro-mod">
+            <p class="ro-label" aria-hidden="true">Task <span class="np-sep">/</span> Result</p>
+            <div class="dm">
+              <div class="dm-glass" id="dm-glass" aria-hidden="true"></div>
+              <div class="sr-only">
+                <p id="dm-task"></p>
+                <h2 id="result-title">Loading</h2>
+                <p id="dm-counts"></p>
+                <p id="dm-fault"></p>
+              </div>
+            </div>
+            <div class="ro-grid">
+              <div class="ro ro-gt">
+                <p class="ro-label">Ground truth</p>
+                <div class="ro-row"><span class="ro-win" id="ro-gt"></span><span class="ro-unit" id="ro-unit" aria-hidden="true"></span></div>
+              </div>
+              <div class="ro ro-day">
+                <p class="ro-label">Run day</p>
+                <div class="ro-row"><span class="ro-win" id="ro-day"></span><span class="ro-unit" id="ro-of" aria-hidden="true"></span></div>
+              </div>
+              <div class="ro ro-slot">
+                <p class="ro-label" id="ro-slot-label">Slot</p>
+                <div class="ro-row"><span class="ro-win" id="ro-slot"></span></div>
+              </div>
+              <div class="ro ro-band">
+                <p class="ro-label">Pass band, % of GT</p>
+                <div class="ro-row">
+                  <span class="ro-lim" aria-hidden="true">Lo</span><span class="ro-win" id="ro-lo"></span>
+                  <span class="ro-lim" aria-hidden="true">Hi</span><span class="ro-win" id="ro-hi"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- controls for the display, under both modules -->
+        <div class="crt-ctl" role="group" aria-label="Display controls">
+          <div class="ctl-day">
+            <label class="ss" for="day">Day</label>
+            <div class="fader">
+              <input type="range" id="day" min="1" max="1" value="1" step="1">
+              <div class="fader-ticks" id="day-ticks" aria-hidden="true"></div>
+            </div>
+            <span class="mini-win" id="day-seg" aria-hidden="true"></span>
+            <button type="button" class="key key-sm" id="day-today">Today</button>
+          </div>
+          <div class="ctl-trace" role="group" aria-labelledby="trace-lab">
+            <span class="ss ctl-lab" id="trace-lab">Trace</span>
+            <div class="tgls" id="tgls"></div>
+          </div>
+          <div class="ctl-mode" role="radiogroup" aria-labelledby="mode-lab">
+            <span class="ss ctl-lab" id="mode-lab">Mode</span>
+            <label class="ilk"><input type="radio" name="crt-mode" value="rate" checked><span>Rate</span></label>
+            <label class="ilk"><input type="radio" name="crt-mode" value="logic"><span>Logic</span></label>
+          </div>
+        </div>
       </div>
-      <div class="hero-visual anim-zone" id="heroVisual">
-        <svg id="rack" viewBox="0 0 600 500" role="img" aria-label="A GPU rack with one node per AI model, wired to a verifier that holds today's ground truth"></svg>
+
+      <section class="grp grp-chan" aria-labelledby="chan-title">
+        <h2 class="legend" id="chan-title"><span>Channel select</span></h2>
+        <div class="chans" id="channels" role="tablist" aria-label="Channel. Selects the trace to print."></div>
+      </section>
+
+      <noscript><p class="noscript">The displays on this page are drawn with JavaScript. The raw numbers are in site/data.js and in the evidence files in the repository.</p></noscript>
+      <p class="fatal" id="fatal" hidden>The data core did not load, so the displays are empty. The raw numbers are in site/data.js.</p>
+    </div>
+
+    <div class="ear ear-r" aria-hidden="true"><i class="ear-slot"><b class="screw" style="--r:35deg"></b></i><span class="handle"></span><i class="ear-slot"><b class="screw" style="--r:80deg"></b></i></div>
+  </div>
+
+  <!-- U2: chart holder and printer, with the report and the trace tape hanging below -->
+  <div class="unit hang today">
+    <div class="ear ear-l ear-blank" aria-hidden="true"></div>
+    <div class="hang-body">
+      <div class="u1 clipbar" aria-hidden="true"><span class="u1-legend">Chart holder</span></div>
+
+      <article class="report" id="report" aria-labelledby="report-title" tabindex="-1">
+        <svg class="clip" viewBox="0 0 120 64" aria-hidden="true" focusable="false">
+          <path d="M36 27 L30 5 H50 L44 27" fill="none" stroke="#bcb7aa" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M76 27 L70 5 H90 L84 27" fill="none" stroke="#bcb7aa" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M10 60 L24 24 H96 L110 60 Z" fill="#2b2723"/>
+          <path d="M26 28 H94" stroke="#57504a" stroke-width="2"/>
+          <path d="M12 60 H108" stroke="#141210" stroke-width="3"/>
+        </svg>
+        <div class="sheet">
+          <div class="rp-form" aria-hidden="true"><span>ARC-6060 <span class="np-sep">/</span> Calibration report</span><span>Form CR-2</span></div>
+          <div class="rp-grid">
+            <div class="c c-task"><span class="cl">Task</span><h2 class="cv rp-title" id="report-title">Today's run</h2></div>
+            <div class="c c-no"><span class="cl">Report no.</span><span class="cv" id="rp-no"></span></div>
+            <div class="c c-date"><span class="cl">Date</span><span class="cv" id="rp-date"></span></div>
+            <div class="c c-cat"><span class="cl">Category</span><span class="cv" id="rp-cat"></span></div>
+            <div class="c c-status"><span class="cl">Status</span><span class="cv" id="rp-status"></span></div>
+            <div class="c c-wide"><span class="cl">Prompt, verbatim</span><blockquote class="cv prompt" id="rp-prompt"></blockquote></div>
+            <div class="c c-wide"><span class="cl">Tools</span><div class="cv" id="rp-tools"></div></div>
+            <div class="c c-gt"><span class="cl">Ground truth</span><span class="cv" id="rp-gt"></span></div>
+            <div class="c c-src"><span class="cl">Source</span><span class="cv" id="rp-source"></span></div>
+            <div class="c c-slot"><span class="cl" id="rp-slot-label">Slot</span><span class="cv" id="rp-slot"></span></div>
+            <div class="c c-wide"><span class="cl">Pass band</span><p class="cv" id="rp-band"></p></div>
+            <div class="c c-wide"><span class="cl">Verification</span><p class="cv" id="rp-verify"></p></div>
+          </div>
+
+          <h3 class="rp-sub" id="rp-cap">Results by channel</h3>
+          <div class="tbl-wrap" id="rp-wrap">
+            <table class="rp-table" role="table" aria-labelledby="rp-cap">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Channel</th>
+                  <th scope="col" role="columnheader">Verdict</th>
+                  <th scope="col" role="columnheader" class="num" id="rp-ans-h">Answer</th>
+                  <th scope="col" role="columnheader" class="num">Delta</th>
+                  <th scope="col" role="columnheader" class="num">Calls</th>
+                  <th scope="col" role="columnheader" class="num">Latency</th>
+                  <th scope="col" role="columnheader" class="num">Cost</th>
+                </tr>
+              </thead>
+              <tbody id="rp-rows" role="rowgroup"></tbody>
+            </table>
+          </div>
+          <p class="rp-help">Select a model to print its trace.</p>
+
+          <div class="fotd" id="rp-fotd" hidden></div>
+          <p class="rp-foot" id="rp-foot"></p>
+        </div>
+      </article>
+
+      <section class="traces" id="traces" aria-labelledby="traces-title">
+        <div class="u1 printer">
+          <h2 class="u1-legend" id="traces-title"><span class="sr-only">Trace </span>Printer</h2>
+          <span class="mini-win" id="pr-ch" aria-hidden="true"></span>
+          <span class="lampcell"><i class="lamp" id="feed-lamp"></i><span class="ss">Feed</span></span>
+          <button type="button" class="key key-sm" id="pr-full" aria-pressed="false" aria-controls="tapes">Full trace</button>
+          <span class="pr-slot" aria-hidden="true"></span>
+        </div>
+        <div class="tapes" id="tapes"></div>
+      </section>
+    </div>
+    <div class="ear ear-r ear-blank" aria-hidden="true"></div>
+  </div>
+
+  <!-- U3: meter bank -->
+  <section class="unit meterbank" id="standings" aria-labelledby="standings-title">
+    <div class="ear ear-l" aria-hidden="true"><i class="ear-slot"><b class="screw" style="--r:15deg"></b></i><i class="ear-slot"><b class="screw" style="--r:72deg"></b></i></div>
+    <div class="panel">
+      <header class="mb-head">
+        <h2 class="mb-title" id="standings-title">Standings</h2>
+        <p class="mb-model">MB-6 meter bank</p>
+        <p class="mb-day"><span class="ss">Cursor</span><span class="mini-win" id="mb-day" aria-hidden="true"></span><span class="sr-only" id="mb-day-sr"></span></p>
+      </header>
+      <div class="mb-body">
+        <div class="grp grp-meters">
+          <p class="legend" aria-hidden="true"><span>Cumulative pass rate, %</span></p>
+          <div class="meters" id="meters"></div>
+          <div class="note" id="noise-note"></div>
+        </div>
+        <div class="holder">
+          <div class="insert">
+            <div class="tbl-wrap" id="st-wrap">
+              <table class="st-table" role="table" aria-labelledby="st-cap">
+                <caption id="st-cap">Ranked on day <span id="st-day"></span>, by cumulative pass rate, then attempts</caption>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Rank</th>
+                    <th scope="col" role="columnheader">Model</th>
+                    <th scope="col" role="columnheader" class="num">Rate</th>
+                    <th scope="col" role="columnheader" class="num">Passes</th>
+                    <th scope="col" role="columnheader" class="num">Last 7</th>
+                    <th scope="col" role="columnheader">Streak</th>
+                  </tr>
+                </thead>
+                <tbody id="st-rows" role="rowgroup"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+    <div class="ear ear-r" aria-hidden="true"><i class="ear-slot"><b class="screw" style="--r:48deg"></b></i><i class="ear-slot"><b class="screw" style="--r:5deg"></b></i></div>
   </section>
 
-  <section class="wrap" aria-label="Benchmark totals">
-    <div class="stats" id="stats"></div>
-  </section>
-
-  <section class="wrap section" id="today">
-    <div class="section-head">
-      <p class="kicker">01 · Today's run</p>
-      <h2>Same tools. Same task. Same frozen data.</h2>
+  <!-- U4: fault logger, fanfold paper hanging below -->
+  <section class="unit hang logger" id="fails" aria-labelledby="fails-title">
+    <div class="ear ear-l ear-blank" aria-hidden="true"></div>
+    <div class="hang-body">
+      <div class="u1 lg-unit">
+        <h2 class="u1-legend" id="fails-title">Fault log</h2>
+        <span class="mini-win" id="fl-seg" aria-hidden="true"></span>
+        <p class="u1-note" id="fl-count"></p>
+        <span class="pr-slot pr-slot-wide" aria-hidden="true"></span>
+      </div>
+      <div class="fanfold" id="faultlog"></div>
     </div>
-    <div class="today-grid">
-      <article class="task-card" id="taskCard"></article>
-      <div class="table-card">
-        <div class="table-scroll">
-          <table class="results" id="resultsTable">
-            <caption class="sr-only">Today's results per model</caption>
-            <thead><tr><th scope="col">Model</th><th scope="col">Answer</th><th scope="col">vs. best</th><th scope="col">Result</th><th scope="col" class="hide-sm">Cost</th><th scope="col" class="hide-sm">Steps</th><th scope="col"><span class="sr-only">Trace</span></th></tr></thead>
-            <tbody></tbody>
+    <div class="ear ear-r ear-blank" aria-hidden="true"></div>
+  </section>
+
+  <div class="rack-base" aria-hidden="true"></div>
+</div>
+
+<!-- =================================================================== ZONE B: PAPERWORK
+     Pages of the operating manual and the service request form, flat on the wall. -->
+<div class="papers">
+
+  <section class="page" id="models" aria-labelledby="models-title">
+    <header class="pg-head"><span>ARC-6060 Operating manual</span><span>Section 2</span></header>
+    <h2 class="pg-title" id="models-title">Plug-in compute modules</h2>
+    <p class="pg-lead">One module per model under test. The model ID on the register is the exact string sent to the provider.</p>
+    <figure class="fig fig-rear">
+      <div class="fig-art" id="rear-art"></div>
+      <figcaption><span class="fig-no">Fig. 2-1</span> Rear of the compute chassis with the modules fitted.</figcaption>
+    </figure>
+    <!-- Under 760px the blocks marked .fold close behind a disclosure button (app.js, initFolds) -->
+    <div class="fold" data-fold>
+      <h3 class="pg-h3 fold-h fold-only">Fig. 2-2 Module types</h3>
+      <div class="fold-body" id="fold-types">
+        <figure class="fig fig-types">
+          <div class="types" id="types"></div>
+          <figcaption><span class="fig-no">Fig. 2-2</span> Module types. The type follows the provider each model runs on.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="fold" data-fold>
+      <h3 class="pg-h3 fold-h" id="reg-cap">Table 2-1 Module register</h3>
+      <div class="fold-body" id="fold-reg">
+        <div class="tbl-wrap reg-wrap" id="reg-wrap">
+          <table class="reg" role="table" aria-labelledby="reg-cap">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Ch.</th>
+                <th scope="col" role="columnheader">Model</th>
+                <th scope="col" role="columnheader">Model ID</th>
+                <th scope="col" role="columnheader">Provider</th>
+                <th scope="col" role="columnheader">Params</th>
+                <th scope="col" role="columnheader" class="num">Pass rate</th>
+                <th scope="col" role="columnheader">Typical failure</th>
+              </tr>
+            </thead>
+            <tbody id="reg-rows" role="rowgroup"></tbody>
           </table>
         </div>
-        <div class="fotd" id="fotd" hidden></div>
       </div>
     </div>
+    <footer class="pg-foot"><span>ARC-6060</span><span>2-1</span></footer>
   </section>
 
-  <section class="wrap section" id="trace">
-    <div class="section-head">
-      <p class="kicker">02 · Inside a run</p>
-      <h2>Every thought, every tool call, every mistake.</h2>
-    </div>
-    <div class="trace-shell">
-      <div class="trace-tabs" id="traceTabs" role="tablist" aria-label="Model traces"></div>
-      <div class="trace-body" id="tracePanel" role="tabpanel" tabindex="0">
-        <ol class="trace-list" id="traceList"></ol>
-        <aside class="trace-side" id="traceSide" aria-label="Run telemetry"></aside>
-      </div>
-    </div>
-  </section>
+  <section class="page" id="method" aria-labelledby="method-title">
+    <header class="pg-head"><span>ARC-6060 Operating manual</span><span>Section 4</span></header>
+    <h2 class="pg-title" id="method-title">Principle of operation</h2>
+    <p class="pg-lead" id="m-lead">Each day the analyzer runs one task through every channel under identical conditions and scores the single number each model reports.</p>
 
-  <section class="wrap section" id="leaderboard">
-    <div class="section-head">
-      <p class="kicker">03 · Leaderboard</p>
-      <h2>Pass rate over time</h2>
-      <p class="muted sub" id="boardSub"></p>
-    </div>
-    <div class="board-grid">
-      <div class="chart-card">
-        <div class="legend" id="legend" role="group" aria-label="Show or hide models"></div>
-        <div class="chart-wrap" id="chartWrap" tabindex="0" role="group" aria-label="Pass rate chart. Use the left and right arrow keys to read each day.">
-          <svg id="chart" viewBox="0 0 760 320" preserveAspectRatio="none" role="img" aria-label="Line chart of cumulative pass rate per model"></svg>
-          <div class="tip" id="tip" hidden></div>
+    <div class="pg-cols">
+      <div class="pg-col">
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h fold-only">Fig. 4-1 Signal flow</h3>
+          <div class="fold-body" id="fold-flow">
+            <figure class="fig fig-flow">
+              <svg viewBox="0 0 420 410" role="img" aria-labelledby="flow-t flow-d">
+                <title id="flow-t">Block diagram of one run</title>
+                <desc id="flow-d">Block A, freeze, completes first. It feeds the snapshot to block B, the tool server, and the ground truth to block D, the scorer. Block C, the model under test, calls B and gets frozen responses back, within the tool-call limit. C sends its answer to D. D writes the verdict and the full trace to block E, the evidence file.</desc>
+                <g fill="#f3eee3" stroke="#2b2723" stroke-width="1.5">
+                  <rect x="14" y="24" width="160" height="78" fill="url(#p-hatch)"/>
+                  <rect x="22" y="38" width="144" height="50"/>
+                  <rect x="246" y="24" width="160" height="78"/>
+                  <rect x="246" y="176" width="160" height="78" stroke-width="3"/>
+                  <rect x="14" y="176" width="160" height="78"/>
+                  <rect x="14" y="320" width="160" height="70"/>
+                </g>
+                <g font-family="Barlow Condensed, Arial Narrow, sans-serif" fill="#2b2723">
+                  <g font-weight="700" font-size="21" letter-spacing="1">
+                    <text x="94" y="62" text-anchor="middle">A FREEZE</text>
+                    <text x="326" y="58" text-anchor="middle">B TOOLS</text>
+                    <text x="326" y="210" text-anchor="middle">C MODEL</text>
+                    <text x="94" y="210" text-anchor="middle">D SCORER</text>
+                    <text x="94" y="350" text-anchor="middle">E EVIDENCE</text>
+                  </g>
+                  <g font-weight="500" font-size="19">
+                    <text x="94" y="81" text-anchor="middle">completes first</text>
+                    <text x="326" y="81" text-anchor="middle">frozen replies</text>
+                    <text x="326" y="233" text-anchor="middle">under test</text>
+                    <text x="94" y="233" text-anchor="middle">pass, fail, void</text>
+                    <text x="94" y="373" text-anchor="middle">run file</text>
+                  </g>
+                </g>
+                <g fill="none" stroke="#2b2723" stroke-width="1.5">
+                  <path d="M174 63H238"/>
+                  <path d="M94 102V168"/>
+                  <path d="M246 215H182"/>
+                  <path d="M94 254V312"/>
+                  <path d="M300 168V110"/>
+                  <path d="M352 110V168"/>
+                </g>
+                <g fill="#2b2723">
+                  <path d="M246 63l-9 -4.5v9z"/>
+                  <path d="M94 176l-4.5 -9h9z"/>
+                  <path d="M174 215l9 -4.5v9z"/>
+                  <path d="M94 320l-4.5 -9h9z"/>
+                  <path d="M300 102l-4.5 9h9z"/>
+                  <path d="M352 176l-4.5 -9h9z"/>
+                </g>
+                <g font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="500" font-size="19" fill="#2b2723">
+                  <text x="210" y="54" text-anchor="middle">snapshot</text>
+                  <text x="102" y="142">ground truth</text>
+                  <text x="214" y="206" text-anchor="middle">answer</text>
+                  <text x="102" y="292">verdict, trace</text>
+                  <text x="292" y="132" text-anchor="end">call</text>
+                  <text x="360" y="132">reply</text>
+                  <text x="360" y="154" font-weight="700" id="flow-calls">&#8804;10 calls</text>
+                </g>
+              </svg>
+              <figcaption><span class="fig-no">Fig. 4-1</span> Signal flow for one run. Block A finishes before any model starts; block B only replays what A froze.</figcaption>
+            </figure>
+          </div>
         </div>
-        <p class="sr-only" id="chartLive" aria-live="polite"></p>
-        <p class="chart-empty muted" id="chartEmpty" hidden>No history yet. The chart starts after the first run.</p>
+
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h">4.1 Blocks</h3>
+          <div class="fold-body" id="fold-blocks">
+            <dl class="blocks">
+              <div><dt>A</dt><dd><strong>Freeze.</strong> <span id="m-freeze"></span></dd></div>
+              <div><dt>B</dt><dd><strong>Tool server.</strong> <span id="m-tools"></span></dd></div>
+              <div><dt>C</dt><dd><strong>Model under test.</strong> <span id="m-limits"></span></dd></div>
+              <div><dt>D</dt><dd><strong>Scorer.</strong> <span id="m-score"></span></dd></div>
+              <div><dt>E</dt><dd><strong>Evidence.</strong> <span id="m-evidence"></span></dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <h3 class="pg-h3">4.2 Pass rule</h3>
+        <p class="formula"><span>delta = (answer &minus; ground truth)</span> <span>/ ground truth &times; 100</span></p>
+        <p id="m-pass"></p>
+
+        <h3 class="pg-h3">4.3 Void rule</h3>
+        <p id="m-void">A run is void when the provider's API fails while the model still has tool calls left, so no answer can come back. A void is shown but is neither a pass nor a fail: it is not an attempt, and the cumulative rate carries over. An API error on the final answer turn, after the model has used all its tool calls, counts as no answer, so it is a fail. On the display a void day is a gap in the trace.</p>
       </div>
-      <div>
-        <ol class="board" id="board"></ol>
-        <p class="board-note" id="boardNote"></p>
+
+      <div class="pg-col">
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h fold-only">Fig. 4-2 Front panel</h3>
+          <div class="fold-body" id="fold-front">
+            <figure class="fig fig-front">
+              <!-- the view box starts at y -10 so the callout numbers can print larger on phones (style.css) -->
+              <svg viewBox="0 -10 680 420" role="img" aria-labelledby="fig-front-t">
+                <title id="fig-front-t">Line drawing of the ARC-6060 front panel with ten numbered controls</title>
+                <g fill="none" stroke="#2b2723" stroke-width="1.5" stroke-linejoin="round">
+                  <!-- ears and handles -->
+                  <rect x="20" y="40" width="36" height="290" rx="4"/>
+                  <rect x="604" y="40" width="36" height="290" rx="4"/>
+                  <rect x="32" y="50" width="12" height="24" rx="6"/><rect x="32" y="296" width="12" height="24" rx="6"/>
+                  <rect x="616" y="50" width="12" height="24" rx="6"/><rect x="616" y="296" width="12" height="24" rx="6"/>
+                  <circle cx="38" cy="62" r="4"/><circle cx="38" cy="308" r="4"/><circle cx="622" cy="62" r="4"/><circle cx="622" cy="308" r="4"/>
+                  <path d="M35 60l6 4M35 306l6 4M619 60l6 4M619 306l6 4" stroke-width="1"/>
+                  <rect x="27" y="92" width="22" height="10" fill="#e3dccd"/><rect x="27" y="268" width="22" height="10" fill="#e3dccd"/>
+                  <rect x="30" y="98" width="16" height="176" rx="8" fill="#efe8d8"/>
+                  <rect x="611" y="92" width="22" height="10" fill="#e3dccd"/><rect x="611" y="268" width="22" height="10" fill="#e3dccd"/>
+                  <rect x="614" y="98" width="16" height="176" rx="8" fill="#efe8d8"/>
+                  <!-- panel and nameplate -->
+                  <rect x="56" y="40" width="548" height="290"/>
+                  <path d="M56 74h548"/>
+                  <circle cx="470" cy="57" r="5.5" fill="#2b2723"/>
+                  <rect x="540" y="49" width="26" height="16" rx="2"/><rect x="570" y="49" width="26" height="16" rx="2"/>
+                  <!-- display group: CRT -->
+                  <path d="M70 90H172M216 90H352M70 90v4M352 90v4" stroke-width="1"/>
+                  <rect x="70" y="98" width="282" height="128" rx="9" fill="#e3dccd"/>
+                  <rect x="80" y="106" width="262" height="112" rx="16" fill="#f3eee3"/>
+                  <g stroke-width="0.7" stroke-dasharray="2 3"><path d="M94 132h200M94 160h200M94 188h200"/></g>
+                  <path d="M300 112v100" stroke-width="0.9"/>
+                  <polyline points="96,124 136,120 176,120 216,120 256,121 292,121" stroke-width="1.3"/>
+                  <polyline points="96,146 136,143 176,144 216,145 256,146 292,146" stroke-width="1.3" stroke-dasharray="6 3"/>
+                  <polyline points="116,200 136,178 176,168 216,168 256,170 292,176" stroke-width="1.3" stroke-dasharray="2 3"/>
+                  <path d="M306 124h12M306 146h12M306 176h12" stroke-width="1.2"/>
+                  <!-- controls under the CRT: day fader, window, today key; trace switches and mode keys -->
+                  <path d="M84 244h150" stroke-width="5" stroke-linecap="round"/>
+                  <rect x="214" y="234" width="11" height="21" rx="2" fill="#efe8d8"/>
+                  <rect x="238" y="235" width="28" height="19" rx="2" fill="#2b2723"/>
+                  <rect x="272" y="235" width="40" height="19" rx="2"/>
+                  <g id="fig-tgl"><circle cx="90" cy="276" r="6"/><path d="M90 276v-10" stroke-width="2.6" stroke-linecap="round"/></g>
+                  <use href="#fig-tgl" x="18"/><use href="#fig-tgl" x="36"/><use href="#fig-tgl" x="54"/><use href="#fig-tgl" x="72"/>
+                  <rect x="300" y="266" width="24" height="19" rx="2" fill="#d6cfc0"/><rect x="328" y="266" width="24" height="19" rx="2"/>
+                  <!-- readout module -->
+                  <rect x="368" y="90" width="222" height="196" rx="4" fill="#2b2723"/>
+                  <rect x="378" y="100" width="202" height="62" rx="2" fill="#140d05"/>
+                  <rect x="378" y="172" width="150" height="24" rx="2" fill="#140d05"/>
+                  <rect x="378" y="206" width="54" height="24" rx="2" fill="#140d05"/>
+                  <rect x="458" y="206" width="122" height="24" rx="2" fill="#140d05"/>
+                  <rect x="392" y="250" width="70" height="22" rx="2" fill="#140d05"/>
+                  <rect x="494" y="250" width="70" height="22" rx="2" fill="#140d05"/>
+                  <!-- channel select -->
+                  <path d="M70 298H388M472 298H590M70 298v4M590 298v4" stroke-width="1"/>
+                  <g id="fig-ch">
+                    <rect x="72" y="304" width="84" height="16" rx="2" fill="#efe8d8"/>
+                    <circle cx="80" cy="325" r="2.2"/><circle cx="90" cy="325" r="2.2"/><circle cx="100" cy="325" r="2.2"/>
+                    <rect x="112" y="321" width="44" height="7" rx="1" fill="#2b2723"/>
+                  </g>
+                  <use href="#fig-ch" x="104"/><use href="#fig-ch" x="208"/><use href="#fig-ch" x="312"/><use href="#fig-ch" x="416"/>
+                </g>
+                <g fill="#efe8d8" stroke="none">
+                  <rect x="388" y="108" width="110" height="5"/><rect x="388" y="122" width="150" height="14"/><rect x="388" y="146" width="96" height="5"/>
+                </g>
+                <g fill="#ff7a1a" stroke="none"><circle cx="470" cy="57" r="3"/></g>
+                <g font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="12" letter-spacing="1.4" fill="#2b2723">
+                  <text x="70" y="62">AGENT REALITY CHECK</text>
+                  <text x="250" y="62" font-weight="500">ARC-6060</text>
+                  <text x="482" y="61" font-size="10">DEMO</text>
+                  <text x="194" y="93" font-size="9" text-anchor="middle">DISPLAY</text>
+                  <text x="430" y="301" font-size="9" text-anchor="middle">CHANNEL SELECT</text>
+                </g>
+                <!-- callouts, numbered clockwise from the top left. Each leader ends in a dot on the part it
+                     names and runs through the gaps between parts, so none crosses a control or a legend. -->
+                <g stroke="#2b2723" stroke-width="1" fill="none">
+                  <path d="M86 116H63V22"/><path d="M470 51V30H440V22"/><path d="M520 90V22"/><path d="M590 184H600V22"/>
+                  <path d="M581 286V376"/><path d="M340 285V290H374V376"/><path d="M292 254V290H270V376"/>
+                  <path d="M219 255V290H166V376"/><path d="M107 312V376"/><path d="M86 276H63V376"/>
+                </g>
+                <!-- inside the dark readout module the leaders and their dots print light -->
+                <g stroke="#efe8d8" stroke-width="1" fill="none">
+                  <path d="M520 100V90"/><path d="M528 184H590"/><path d="M564 261H581V286"/>
+                </g>
+                <g fill="#2b2723">
+                  <circle cx="86" cy="116" r="2.2"/><circle cx="470" cy="51" r="2.2"/>
+                  <circle cx="340" cy="285" r="2.2"/><circle cx="292" cy="254" r="2.2"/>
+                  <circle cx="219" cy="255" r="2.2"/><circle cx="107" cy="312" r="2.2"/><circle cx="86" cy="276" r="2.2"/>
+                </g>
+                <g fill="#efe8d8">
+                  <circle cx="520" cy="100" r="2.2"/><circle cx="528" cy="184" r="2.2"/><circle cx="564" cy="261" r="2.2"/>
+                </g>
+                <g class="callout-no" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="16" fill="#2b2723" text-anchor="middle">
+                  <text x="63" y="16">1</text><text x="440" y="16">2</text><text x="520" y="16">3</text><text x="600" y="16">4</text>
+                  <text x="581" y="400">5</text><text x="374" y="400">6</text><text x="270" y="400">7</text>
+                  <text x="166" y="400">8</text><text x="107" y="400">9</text><text x="63" y="400">10</text>
+                </g>
+              </svg>
+              <figcaption>
+                <span class="fig-no">Fig. 4-2</span> Front panel.
+                <ol class="callouts">
+                  <li>Display: cumulative pass rate per model (Rate) or the daily outcome (Logic), keyed by model name. Void days are gaps.</li>
+                  <li>Demo lamp: lit while the runs are practice runs.</li>
+                  <li>Result display: task, today's counts and the fault line.</li>
+                  <li>Ground truth, run day and slot readouts.</li>
+                  <li>Pass band readouts, low and high limit.</li>
+                  <li>Mode keys: Rate or Logic.</li>
+                  <li>Today key: returns the cursor to today.</li>
+                  <li>Day cursor: moves the display and the meter bank through history.</li>
+                  <li>Channel key: selects the trace to print. Lamps show today's verdict; a red readout is a fault.</li>
+                  <li>Trace switches, one per model: show or hide its trace on the display.</li>
+                </ol>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h">4.4 Program schedule</h3>
+          <div class="fold-body" id="fold-program">
+            <div class="program">
+              <div class="dial" id="dial" aria-hidden="true"></div>
+              <ol class="phases" id="phases"></ol>
+            </div>
+            <div class="prog" id="prog"></div>
+          </div>
+        </div>
+
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h">4.5 Known limits</h3>
+          <div class="fold-body" id="fold-limits">
+            <ul class="limits">
+              <li>Quotes are offchain aggregator responses, not executed swaps. A swap-simulation cross-check is planned.</li>
+              <li>Models run on free-tier endpoints. Providers can change what sits behind a model ID; every run file records the exact ID used.</li>
+              <li id="m-limit-sample"></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="fold" data-fold>
+          <h3 class="pg-h3 fold-h">4.6 References</h3>
+          <div class="fold-body" id="fold-refs">
+            <ul class="refs" id="m-links"></ul>
+          </div>
+        </div>
       </div>
     </div>
+    <footer class="pg-foot"><span>ARC-6060</span><span>4-1</span></footer>
   </section>
 
-  <section class="wrap section" id="models">
-    <div class="section-head">
-      <p class="kicker">04 · Models under test</p>
-      <h2>Five cards. One rulebook.</h2>
-    </div>
-    <div class="model-grid anim-zone" id="modelGrid"></div>
-  </section>
-
-  <section class="wrap section" id="fails">
-    <div class="section-head">
-      <p class="kicker">05 · Wall of fails</p>
-      <h2>The mistakes are the data.</h2>
-    </div>
-    <div class="fail-wall" id="failWall"></div>
-  </section>
-
-  <section class="wrap section" id="method">
-    <div class="section-head">
-      <p class="kicker">06 · Method</p>
-      <h2>How a run works</h2>
-    </div>
-
-    <div class="mb-card">
-      <div class="mb-scroll anim-zone" id="mbZone" tabindex="0" role="region" aria-label="Run pipeline diagram, scrolls sideways on small screens">
-        <svg id="mbSvg" viewBox="0 0 1100 300" role="img" aria-label="A motherboard diagram: the task drive feeds five GPU slots, which call a tools network chip, then a check chip, then a score readout"></svg>
+  <section class="service" id="submit" aria-labelledby="submit-title">
+    <form class="sr-form" id="sr" novalidate>
+      <div class="sr-head">
+        <p class="sr-kind">ARC-6060 <span class="np-sep">/</span> Form SR-1</p>
+        <h2 class="sr-title" id="submit-title">Propose a task</h2>
+        <p class="sr-intro">Suggest a task the analyzer could run. A good task has one numeric answer that can be checked against frozen onchain or offchain data.</p>
       </div>
-      <ol class="mb-captions">
-        <li><span class="mb-n">01</span><h3>Task</h3><p>One real task with a single checkable answer. Its hash is committed before any model runs.</p></li>
-        <li><span class="mb-n">02</span><h3><span id="nModels">5</span> models</h3><p>Same prompt, same tool schema, same step budget (max <span id="maxSteps">10</span> tool calls), default sampling settings for each model, listed per model.</p></li>
-        <li><span class="mb-n">03</span><h3>Tools</h3><p>Quotes, pools, token data. Every response is frozen at one slot and logged call by call. Before the run, the tool server captures responses for a fixed, published set of arguments (pairs, amounts, pool IDs) at the slot; any call outside that set returns a logged error.</p></li>
-        <li><span class="mb-n">04</span><h3>Check</h3><p>The answer is compared to the ground truth from the same snapshot. Method per category is listed in the roadmap.</p></li>
-        <li><span class="mb-n">05</span><h3>Score</h3><p>Pass if at most <span class="thr"></span>% below the best; any answer above the best fails. Distance is also published in bps, with the trace.</p></li>
-      </ol>
-    </div>
-
-    <div class="rules">
-      <div><h3>Fixed rules</h3><p>Prompt, tools and pass threshold are versioned in <a class="ilink" id="methLink" href="#">METHODOLOGY.md</a>. A rule change gets its own commit and a note on the site. Answers above the best reachable output count as wrong (hallucinated route).</p></div>
-      <div><h3>Reproducible</h3><p>Every run stores the slot, the raw JSON of every tool response, model IDs, prompts and outputs. Re-scoring the stored outputs is deterministic. Rerunning a model replays identical tool responses, but its output may differ because of sampling. The live market cannot be replayed; the snapshot can. <span id="runLinkWrap"></span></p></div>
-      <div><h3>No cherry-picking</h3><p>The run log is append-only in git. Failed or voided runs stay visible with a reason. No reruns of a day: a rerun is a new, separately labelled run. Tasks are committed (hash) before models run.</p></div>
-      <div><h3>No sponsors</h3><p>No model team can pay for placement. The project is independent and not affiliated with any model provider.</p></div>
-    </div>
-
-    <div class="roadmap-card">
-      <div class="roadmap-head">
-        <h3>60-day roadmap</h3>
-        <span class="mono muted" id="roadDay"></span>
+      <div class="sr-grid">
+        <div class="sr-field">
+          <label for="sr-task"><span class="fno" aria-hidden="true">1</span>Task <span class="req">required</span></label>
+          <textarea id="sr-task" name="task" rows="4" maxlength="1500" aria-describedby="sr-task-help sr-task-err" placeholder="Example: You hold 500 JUP. Find the route that returns the most USDC and report the quoted output."></textarea>
+          <p class="sr-help" id="sr-task-help">At least 15 characters. What the model is asked to do, with amounts and tokens.</p>
+          <p class="sr-err" id="sr-task-err" hidden></p>
+        </div>
+        <div class="sr-field">
+          <label for="sr-verify"><span class="fno" aria-hidden="true">2</span>How to verify <span class="req">required</span></label>
+          <textarea id="sr-verify" name="verify" rows="3" maxlength="300" aria-describedby="sr-verify-help sr-verify-err" placeholder="Example: Highest outAmount among Jupiter quotes frozen at one slot."></textarea>
+          <p class="sr-help" id="sr-verify-help">Where the correct answer comes from, and how it can be frozen before the run.</p>
+          <p class="sr-err" id="sr-verify-err" hidden></p>
+        </div>
+        <div class="sr-field sr-field-short">
+          <label for="sr-handle"><span class="fno" aria-hidden="true">3</span>X handle <span class="opt">optional</span></label>
+          <input id="sr-handle" name="handle" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-describedby="sr-handle-help sr-handle-err" placeholder="@yourhandle">
+          <p class="sr-help" id="sr-handle-help">For credit in the issue. Leave empty to submit anonymously.</p>
+          <p class="sr-err" id="sr-handle-err" hidden></p>
+        </div>
+        <div class="sr-actions">
+          <!-- disabled until app.js has attached its submit handler: without JavaScript the form never sends its text as a URL -->
+          <button type="submit" class="key key-dark" id="sr-submit" disabled>Open as GitHub issue</button>
+          <p class="sr-note">Nothing is sent from this page. The button opens a prefilled issue in a new tab, where you can edit it and decide whether to post it.</p>
+        </div>
       </div>
-      <div class="road-bar meter"><span id="roadFill"></span></div>
-      <div class="roadmap" id="roadmap"></div>
-    </div>
+      <p class="sr-msg" id="sr-msg" role="status"></p>
+      <div class="sr-office" aria-hidden="true"><span>For maintainer use</span><span>Issue no. <i></i></span><span>Accepted for day <i></i></span><span>Initials <i></i></span></div>
+    </form>
   </section>
+</div>
 
-  <section class="wrap section" id="submit">
-    <div class="submit-card">
-      <div>
-        <p class="kicker">07 · Submit a task</p>
-        <h2>Got a task AI agents should fail?</h2>
-        <p class="muted">It needs one answer we can check against stored data. Picked tasks run the next day, with credit to you.</p>
-      </div>
-      <form id="taskForm" novalidate>
-        <label for="fTask">Task</label>
-        <textarea id="fTask" rows="3" maxlength="1500" aria-describedby="eTask" placeholder="Is token 7xKX…pump sellable right now?"></textarea>
-        <p class="err" id="eTask" role="alert"></p>
-        <label for="fCheck">How we verify the answer</label>
-        <input id="fCheck" type="text" maxlength="300" aria-describedby="eCheck" placeholder="Simulate a sell transaction on a mainnet fork">
-        <p class="err" id="eCheck" role="alert"></p>
-        <label for="fHandle">Your X handle (for credit)</label>
-        <input id="fHandle" type="text" maxlength="40" placeholder="@yourhandle">
-        <p class="err" id="eForm" role="alert"></p>
-        <button class="btn btn-primary" type="submit">Submit on GitHub</button>
-        <p class="form-note muted">Opens a pre-filled GitHub issue. Nothing is sent until you post it.</p>
-      </form>
+<!-- =================================================================== ZONE C: DISPLAY CAPTURE -->
+<section class="capture" id="capture" aria-labelledby="capture-title">
+  <div class="fold" data-fold>
+    <p class="cap-cap fold-h" id="capture-title">Share image for X.</p>
+    <div class="fold-body" id="fold-card">
+      <div class="cap"><div class="card" id="card"></div></div>
     </div>
-  </section>
+  </div>
+</section>
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-inner">
-    <div class="brand small">
-      <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><rect x="6" y="6" width="20" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="11" width="10" height="10" rx="1" class="brand-die"/></svg>
-      <span>Agent Reality Check</span>
+<footer class="foot">
+  <figure class="rack-fig">
+    <svg viewBox="0 0 320 600" role="img" aria-labelledby="rack-t">
+      <title id="rack-t">A second rack holding a spare analyzer, its printer, a meter bank, a compute chassis with plug-in modules, and a power unit</title>
+      <rect x="8" y="10" width="304" height="560" rx="4" fill="#2b2723"/>
+      <rect x="8" y="10" width="304" height="16" rx="3" fill="#3e3832"/>
+      <rect x="22" y="26" width="276" height="530" fill="#1a1714"/>
+      <rect x="28" y="26" width="16" height="530" fill="url(#p-rack)"/>
+      <rect x="276" y="26" width="16" height="530" fill="url(#p-rack)"/>
+      <!-- 1U vent -->
+      <rect x="30" y="31" width="260" height="18" fill="#c8c0af"/>
+      <rect x="64" y="33" width="190" height="14" fill="url(#p-slots)"/>
+      <!-- 4U analyzer -->
+      <rect x="30" y="51" width="260" height="78" fill="#d6cfc0"/>
+      <rect x="30" y="51" width="12" height="78" fill="#c8c0af"/><rect x="278" y="51" width="12" height="78" fill="#c8c0af"/>
+      <g fill="#8f8676"><circle cx="36" cy="57" r="2.6"/><circle cx="36" cy="123" r="2.6"/><circle cx="284" cy="57" r="2.6"/><circle cx="284" cy="123" r="2.6"/></g>
+      <rect x="48" y="58" width="96" height="56" rx="4" fill="#2b2723"/>
+      <rect x="53" y="62" width="86" height="48" rx="7" fill="#140d05"/>
+      <polyline points="58,72 72,70 86,70 100,71 114,70 132,71" fill="none" stroke="#ffb000" stroke-width="1.3"/>
+      <polyline points="58,88 72,86 86,88 100,87 114,89 132,88" fill="none" stroke="#ffb000" stroke-width="1.3" stroke-dasharray="4 2"/>
+      <polyline points="58,103 72,99 86,98 100,98" fill="none" stroke="#ffb000" stroke-width="1.3" stroke-dasharray="1.5 2"/>
+      <rect x="152" y="58" width="118" height="20" rx="2" fill="#2b2723"/>
+      <rect x="157" y="64" width="64" height="4" fill="#ffb000"/><rect x="157" y="71" width="42" height="3" fill="#b98000"/>
+      <rect x="152" y="82" width="56" height="14" rx="2" fill="#140d05"/><rect x="214" y="82" width="56" height="14" rx="2" fill="#140d05"/>
+      <g fill="#ffb000"><rect x="156" y="86" width="5" height="7"/><rect x="163" y="86" width="5" height="7"/><rect x="170" y="86" width="5" height="7"/><rect x="177" y="86" width="5" height="7"/><rect x="184" y="86" width="5" height="7"/><rect x="191" y="86" width="5" height="7"/><rect x="218" y="86" width="5" height="7"/><rect x="225" y="86" width="5" height="7"/></g>
+      <g fill="#efe8d8" stroke="#8f8676" stroke-width=".8"><rect x="152" y="104" width="18" height="10" rx="1"/><rect x="175" y="104" width="18" height="10" rx="1"/><rect x="198" y="104" width="18" height="10" rx="1"/><rect x="221" y="104" width="18" height="10" rx="1"/><rect x="244" y="104" width="18" height="10" rx="1"/></g>
+      <g fill="#4d3b2d"><circle cx="161" cy="100" r="1.6"/><circle cx="184" cy="100" r="1.6"/><circle cx="207" cy="100" r="1.6"/><circle cx="253" cy="100" r="1.6"/></g>
+      <circle cx="230" cy="100" r="1.8" fill="#ff7a1a"/>
+      <circle cx="263" cy="62" r="2.2" fill="#ff7a1a"/>
+      <text x="48" y="124" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="7.5" font-weight="700" letter-spacing=".8" fill="#2b2723">ARC-6060 AGENT ANALYZER</text>
+      <!-- 1U printer -->
+      <rect x="30" y="131" width="260" height="18" fill="#d6cfc0"/>
+      <rect x="150" y="137" width="110" height="4" fill="#2b2723"/>
+      <rect x="160" y="139" width="90" height="9" fill="#f7f5ef"/>
+      <path d="M166 143h46M166 146h30" stroke="#8c877e" stroke-width=".8"/>
+      <text x="48" y="144" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="7" font-weight="700" letter-spacing=".8" fill="#2b2723">PRINTER</text>
+      <!-- 2U meter bank -->
+      <rect x="30" y="151" width="260" height="38" fill="#d6cfc0"/>
+      <rect x="44" y="155" width="232" height="30" fill="#2b2723"/>
+      <g fill="#f1ead9"><rect x="50" y="159" width="36" height="22" rx="1.5"/><rect x="94" y="159" width="36" height="22" rx="1.5"/><rect x="138" y="159" width="36" height="22" rx="1.5"/><rect x="182" y="159" width="36" height="22" rx="1.5"/><rect x="226" y="159" width="36" height="22" rx="1.5"/></g>
+      <g stroke="#2b2723" stroke-width="1"><path d="M68 179l-6-14"/><path d="M112 179l10-13"/><path d="M156 179l9-14"/><path d="M200 179l11-12"/><path d="M244 179l9-14"/></g>
+      <!-- 1U blank, 1U empty -->
+      <rect x="30" y="191" width="260" height="18" fill="#bdb4a2"/>
+      <!-- 6U compute chassis -->
+      <rect x="30" y="231" width="260" height="118" fill="#cfc7b6"/>
+      <rect x="30" y="231" width="12" height="118" fill="#c0b7a5"/><rect x="278" y="231" width="12" height="118" fill="#c0b7a5"/>
+      <g fill="#8f8676"><circle cx="36" cy="238" r="2.6"/><circle cx="36" cy="342" r="2.6"/><circle cx="284" cy="238" r="2.6"/><circle cx="284" cy="342" r="2.6"/></g>
+      <text x="50" y="246" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="7.5" font-weight="700" letter-spacing=".8" fill="#2b2723">COMPUTE CHASSIS</text>
+      <g id="rk-bay">
+        <rect x="50" y="252" width="22" height="88" fill="#2b2723"/>
+        <rect x="53" y="255" width="16" height="82" fill="#bcb7aa"/>
+        <rect x="56" y="262" width="10" height="50" fill="url(#p-vent)"/>
+        <rect x="56" y="318" width="10" height="7" rx="1" fill="#2b2723"/>
+        <circle cx="61" cy="331" r="1.8" fill="#4d3b2d"/>
+      </g>
+      <use href="#rk-bay" x="28"/><use href="#rk-bay" x="56"/><use href="#rk-bay" x="84"/><use href="#rk-bay" x="112"/><use href="#rk-bay" x="140"/><use href="#rk-bay" x="168"/><use href="#rk-bay" x="196"/>
+      <g fill="#ff7a1a"><circle cx="61" cy="331" r="1.8"/><circle cx="89" cy="331" r="1.8"/><circle cx="117" cy="331" r="1.8"/><circle cx="145" cy="331" r="1.8"/><circle cx="173" cy="331" r="1.8"/></g>
+      <!-- 2U power -->
+      <rect x="30" y="351" width="260" height="38" fill="#c8c0af"/>
+      <circle cx="74" cy="370" r="15" fill="#2b2723"/>
+      <g stroke="#8f8676" stroke-width="1.2" fill="none"><circle cx="74" cy="370" r="11"/><circle cx="74" cy="370" r="6"/><path d="M63 370h22M74 359v22"/></g>
+      <rect x="230" y="361" width="16" height="20" rx="2" fill="#2b2723"/><rect x="233" y="363" width="10" height="9" fill="#5a5249"/>
+      <circle cx="260" cy="371" r="2.6" fill="#ff7a1a"/>
+      <text x="104" y="373" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="7.5" font-weight="700" letter-spacing=".8" fill="#2b2723">POWER</text>
+      <!-- 3U second analyzer, switched off -->
+      <rect x="30" y="411" width="260" height="58" fill="#d6cfc0"/>
+      <rect x="48" y="417" width="74" height="46" rx="4" fill="#2b2723"/>
+      <rect x="53" y="421" width="64" height="38" rx="6" fill="#241b12"/>
+      <g fill="#efe8d8" stroke="#8f8676" stroke-width=".8"><rect x="134" y="444" width="16" height="10" rx="1"/><rect x="154" y="444" width="16" height="10" rx="1"/><rect x="174" y="444" width="16" height="10" rx="1"/></g>
+      <rect x="134" y="420" width="70" height="16" rx="2" fill="#140d05"/>
+      <circle cx="262" cy="425" r="2.2" fill="#4d3b2d"/>
+      <text x="214" y="458" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="7" font-weight="700" letter-spacing=".8" fill="#2b2723">SPARE</text>
+      <!-- shelf with a roll of thermal paper -->
+      <rect x="30" y="491" width="260" height="6" fill="#8f8676"/>
+      <rect x="196" y="469" width="64" height="22" rx="3" fill="#f7f5ef" stroke="#8f8676"/>
+      <ellipse cx="196" cy="480" rx="5" ry="11" fill="#e2ded4" stroke="#8f8676"/>
+      <circle cx="196" cy="480" r="3" fill="#8f8676"/>
+      <!-- feet -->
+      <rect x="22" y="570" width="24" height="12" rx="2" fill="#2b2723"/>
+      <rect x="274" y="570" width="24" height="12" rx="2" fill="#2b2723"/>
+    </svg>
+    <figcaption><b>Fig. 5-1</b> Rack elevation, bench B.</figcaption>
+  </figure>
+
+  <div class="plate">
+    <div class="plate-head">
+      <span class="plate-name">Agent Reality Check</span>
+      <span class="plate-model">ARC-6060</span>
     </div>
-    <p class="muted">An independent, open-source benchmark. Not affiliated with any model provider. Hardware art is generic.</p>
-    <p class="muted mono" id="footStamp"></p>
+    <p class="plate-legal">Independent project. Not affiliated with, sponsored or endorsed by any model provider, DEX or aggregator.</p>
+    <dl class="plate-rows" id="plate-rows"></dl>
+    <ul class="plate-links" id="plate-links"></ul>
+    <b class="screw screw-sm pl-1"></b><b class="screw screw-sm pl-2" style="--r:60deg"></b><b class="screw screw-sm pl-3" style="--r:5deg"></b><b class="screw screw-sm pl-4" style="--r:80deg"></b>
   </div>
 </footer>
 
 <script src="data.js"></script>
+<script src="core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

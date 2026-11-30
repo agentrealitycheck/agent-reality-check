@@ -7,3 +7,5 @@ plan/
 runner/mock-out/
 *.tmp
 __pycache__/
+# design explorations (local only)
+designs/

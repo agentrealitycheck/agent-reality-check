@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ARC core tests</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg: #f3f0e8; --ink: #1c1a16; --muted: #6d675b; --line: #d9d2c2; --card: #fbf9f4; --ok: #1e6b3b; --bad: #a3261d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.55 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 80px; }
+  h1 { font-size: 17px; margin: 0 0 6px; letter-spacing: .01em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 36px 0 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+  p { margin: 0 0 8px; color: var(--muted); max-width: 72ch; }
+  code { background: var(--card); border: 1px solid var(--line); padding: 0 4px; }
+  .summary { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
+  .summary.ok { border-color: var(--ok); color: var(--ok); }
+  .summary.bad { border-color: var(--bad); color: var(--bad); }
+  ol.tests { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  ol.tests li { display: grid; grid-template-columns: 4.5em 1fr auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .tag { font-weight: 700; }
+  .tag.ok { color: var(--ok); }
+  .tag.bad { color: var(--bad); }
+  .n { color: var(--muted); white-space: nowrap; }
+  .why { grid-column: 2 / 4; color: var(--bad); white-space: pre-wrap; word-break: break-word; }
+  table { border-collapse: collapse; width: 100%; }
+  td { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; vertical-align: top; word-break: break-all; }
+  td:first-child { white-space: nowrap; word-break: normal; color: var(--muted); width: 1%; padding-right: 18px; }
+  details { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; padding: 6px 0; }
+  summary .t { color: var(--muted); }
+  pre { margin: 0 0 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); overflow: auto; max-height: 520px; white-space: pre; }
+  @media (max-width: 560px) { ol.tests li { grid-template-columns: 4em 1fr; } .n { grid-column: 2; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ARC core: test bench</h1>
+  <p>Loads <code>../site/data.js</code> and <code>../site/core.js</code>, runs the assertions below on synthetic fixtures and on today's real data, then prints the computed <code>window.ARC</code> object.</p>
+  <div class="summary" id="summary">Running...</div>
+
+  <h2>Assertions</h2>
+  <ol class="tests" id="tests"></ol>
+
+  <h2>Function outputs for today's data</h2>
+  <table id="calls"><tbody></tbody></table>
+
+  <h2>window.ARC for today's data</h2>
+  <div id="dump"></div>
+</main>
+
+<script id="arc-tests">
+/* DOM-free test suite. Returns [{ name, ok, checks, failures: [] }]. */
+window.ARC_TESTS = function (CORE, REAL, LIVE) {
+  "use strict";
+  var out = [], cur = null;
+
+  function has(o, k) { return o != null && Object.prototype.hasOwnProperty.call(o, k); }
+  function show(v) { return v === undefined ? "undefined" : JSON.stringify(v); }
+  function same(a, b) {
+    if (a === b) return true;
+    if (typeof a === "number" && typeof b === "number" && a !== a && b !== b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (var i = 0; i < ka.length; i++) if (!has(b, ka[i]) || !same(a[ka[i]], b[ka[i]])) return false;
+    return true;
+  }
+  function test(name, fn) {
+    cur = { name: name, checks: 0, failures: [] };
+    try { fn(); } catch (e) { cur.failures.push("threw: " + (e && e.stack ? e.stack.split("\n").slice(0, 3).join(" | ") : e)); }
+    if (!cur.checks && !cur.failures.length) cur.failures.push("no checks ran");
+    cur.ok = cur.failures.length === 0;
+    out.push(cur);
+  }
+  function check(cond, label) { cur.checks++; if (!cond) cur.failures.push(label); }
+  function eq(actual, expected, label) {
+    cur.checks++;
+    if (!same(actual, expected)) cur.failures.push((label || "value") + ": expected " + show(expected) + ", got " + show(actual));
+  }
+  function near(actual, expected, label, tol) {
+    cur.checks++;
+    if (!(typeof actual === "number" && Math.abs(actual - expected) <= (tol || 1e-9))) cur.failures.push((label || "value") + ": expected ~" + expected + ", got " + show(actual));
+  }
+  function noThrow(fn, label) {
+    cur.checks++;
+    try { fn(); } catch (e) { cur.failures.push(label + " threw " + e); }
+  }
+  function pluck(arr, k) { return arr.map(function (x) { return x[k]; }); }
+  function abs(d) { return d == null ? Infinity : Math.abs(d); }
+
+  // ---------------------------------------------------------------- fixtures
+  var BASE = {
+    sample: true,
+    config: { repo: "https://github.com/acme/arc", xHandle: "acme", passThresholdPct: 0.1, maxSteps: 10, methodologyPath: "/blob/main/METHODOLOGY.md" },
+    day: 3, totalDays: 60, date: "2026-01-03", category: "Swap routing",
+    stats: { storedPct: 100 },
+    today: { title: "Swap 100 USDC to SOL", prompt: "p", groundTruth: 100, unit: "SOL", source: "Jupiter quote, snapshotted", slot: "1,234,567", tools: ["get_token_info", "get_quote"] },
+    models: [
+      { id: "a", name: "Alpha", color: "#111111" },
+      { id: "b", name: "Beta", color: "#222222" },
+      { id: "c", name: "Gamma", color: "#333333" }
+    ],
+    results: [
+      { model: "a", answer: 100, cost: 0.01, steps: 3, latency: 10 },
+      { model: "b", answer: 99.95, cost: 0.02, steps: 4, latency: 20 },
+      { model: "c", answer: 101, cost: 0.03, steps: 5, latency: 30 }
+    ],
+    failOfTheDay: { model: "c", text: "Answered +1.00% above the best reachable output." },
+    traces: { a: [{ t: "tool", x: "get_quote({})" }, { t: "answer", x: "100 SOL" }] },
+    log: {
+      a: { pass: "111", cost: [0.01, 0.01, 0.01] },
+      b: { pass: "-01", cost: [0, 0.02, 0.02] },
+      c: { pass: "100", cost: [0.03, 0.03, 0.03] }
+    },
+    fails: [{ day: 3, model: "c", category: "Swap routing", title: "Answered +1.00% above the best reachable output", rule: "above best", gt: 100, answer: 101, unit: "SOL" }],
+    roadmap: [
+      { from: 1, to: 15, name: "Swap routing", desc: "d1", verify: "v1" },
+      { from: 16, to: 30, name: "Honeypot detection", desc: "d2", verify: "v2" },
+      { from: 31, to: 45, name: "Yield reality", desc: "d3", verify: "v3" },
+      { from: 46, to: 60, name: "Multi-step execution", desc: "d4", verify: "v4" }
+    ]
+  };
+  function fx(patch) { var d = JSON.parse(JSON.stringify(BASE)); if (patch) patch(d); return d; }
+  function run(d) { return CORE.compute(d); }
+  function order(A) { return pluck(A.results, "model"); }
+  function one(gt, ans, thr) {
+    return run(fx(function (d) {
+      if (thr != null) d.config.passThresholdPct = thr;
+      d.today.groundTruth = gt;
+      d.results[0].answer = ans;
+      d.failOfTheDay = null;
+    })).resultById.a;
+  }
+
+  // ---------------------------------------------------------------- required fixtures
+  test("Void-only day: nothing counted, every row is Void", function () {
+    var A = run(fx(function (d) {
+      d.results = [
+        { model: "a", answer: null, cost: 0, steps: 1, latency: 2, "void": true },
+        { model: "b", answer: null, cost: 0, steps: 0, latency: 1, "void": true },
+        { model: "c", answer: null, cost: 0, steps: 0, latency: 1, "void": true }
+      ];
+      d.failOfTheDay = null;
+    }));
+    eq([A.passCount, A.failCount, A.voidCount, A.counted], [0, 0, 3, 0], "pass/fail/void/counted");
+    eq(pluck(A.results, "verdict"), ["Void", "Void", "Void"], "verdicts");
+    eq(pluck(A.results, "status"), ["void", "void", "void"], "status");
+    eq(order(A), ["a", "b", "c"], "void rows sorted by name");
+    eq([A.facts.noneCounted, A.facts.allPassed, A.facts.nonePassed, A.facts.worstMiss], [true, false, false, null], "facts");
+    eq(A.results[0].note, "Provider API error. Run voided, not counted.", "note");
+  });
+
+  test("Void needs void === true and no answer", function () {
+    var A = run(fx(function (d) { d.results[0]["void"] = true; d.results[1]["void"] = "true"; d.results[1].answer = null; }));
+    eq([A.resultById.a["void"], A.resultById.a.pass], [false, true], "void flag with an answer is scored normally");
+    eq([A.resultById.b["void"], A.resultById.b.status], [false, "fail"], "string 'true' is not void");
+    eq(A.voidCount, 0, "voidCount");
+  });
+
+  test("Null ground truth: no deltas, nothing passes, gtText n/a", function () {
+    var A = run(fx(function (d) { d.today.groundTruth = null; }));
+    eq([A.GT, A.gtText, A.task.gt, A.facts.gt], [null, "n/a", null, null], "GT");
+    eq(pluck(A.results, "delta"), [null, null, null], "deltas");
+    eq([A.passCount, A.failCount], [0, 3], "counts");
+    eq(pluck(A.results, "kind"), ["unscored", "unscored", "unscored"], "kinds");
+    eq(run(fx(function (d) { d.today.groundTruth = 0; })).GT, null, "GT 0 is treated as missing");
+    eq(run(fx(function (d) { d.today.groundTruth = "100"; })).GT, null, "string GT is treated as missing");
+  });
+
+  test("Unknown model id is dropped from results, fails, traces, log and fail of the day", function () {
+    var A = run(fx(function (d) {
+      d.results.push({ model: "ghost", answer: 100, cost: 9, steps: 1, latency: 1 });
+      d.fails.push({ day: 2, model: "ghost", category: "Swap routing", title: "boo", rule: "above best", gt: 1, answer: 2, unit: "SOL" });
+      d.traces.ghost = [{ t: "tool", x: "boo()" }];
+      d.log.ghost = { pass: "1111111111", cost: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] };
+      d.failOfTheDay = { model: "ghost", text: "boo" };
+    }));
+    eq(order(A).slice().sort(), ["a", "b", "c"], "results");
+    eq(has(A.resultById, "ghost"), false, "resultById");
+    eq(Object.keys(A.traces).sort(), ["a", "b", "c"], "traces");
+    eq(pluck(A.fails, "model"), ["c"], "fails");
+    eq(A.failOfTheDay, null, "failOfTheDay");
+    eq(pluck(A.standings, "model").sort(), ["a", "b", "c"], "standings");
+    eq([A.N_HIST, A.totals.runs], [3, 8], "ghost log ignored for history and runs");
+    near(A.totals.computeUsd, 0.16, "ghost cost ignored");
+    eq(has(A.daily[0].outcomes, "ghost"), false, "daily outcomes");
+    eq([A.known("ghost"), A.known("a")], [false, true], "known()");
+    eq(A.resultById.c.note, "Above the best reachable output (hallucinated route).", "note falls back when the fail of the day is unknown");
+  });
+
+  test("Missing log: empty history, stats fallback, no crash", function () {
+    var A = run(fx(function (d) { delete d.log; d.stats = { storedPct: 80, runsTotal: 7, computeUsd: 1.25 }; }));
+    eq([A.N_HIST, A.FIRST_DAY], [0, 4], "N_HIST / FIRST_DAY");
+    eq([A.days, A.daily], [[], []], "days / daily");
+    eq(A.latest, { a: null, b: null, c: null }, "latest");
+    eq(pluck(A.standings, "model"), ["a", "b", "c"], "standings fall back to name order");
+    eq(pluck(A.standings, "rate"), [null, null, null], "rates");
+    eq([A.standings[0].streak, A.standings[0].last7], [{ kind: null, length: 0 }, { passes: 0, attempts: 0, rate: null }], "streak / last7");
+    eq([A.totals.runs, A.totals.computeUsd, A.storedPct], [7, 1.25, 80], "totals from stats");
+    eq([A.noisePts, A.facts.bestModel, A.facts.leaders], [null, null, []], "no leader yet");
+    eq([A.rateAt("a", 0), A.latestRate("a")], [null, null], "rateAt / latestRate");
+    eq(A.passCount, 2, "today's results are still scored");
+  });
+
+  test("Legacy history fallback when a model has no log", function () {
+    var A = run(fx(function (d) { delete d.log; d.history = { a: [50, 75], b: [null, 40] }; }));
+    eq([A.N_HIST, A.series.a.rates, A.series.a.hasLog], [2, [50, 75], false], "series");
+    eq([A.latest.a, A.latest.b, A.latest.c], [75, 40, null], "latest");
+    eq(pluck(A.standings, "model"), ["a", "b", "c"], "ranked by latest rate");
+    eq([A.standings[0].rate, A.standings[0].attempts, A.totals.runs], [75, 0, 0], "rate without attempts");
+  });
+
+  test("Any answer above the ground truth fails", function () {
+    var r = one(100, 100.0001);
+    eq([r.pass, r.kind, r.verdict, r.status], [false, "above", "Fail", "fail"], "100.0001 vs 100");
+    eq([r.deltaText, r.bpsText], ["+0.00%", "+0 bps"], "texts");
+    eq(r.note, "Above the best reachable output (hallucinated route).", "note");
+    eq(one(14.038981536, 14.038981537).pass, false, "one lamport above fails");
+    eq(one(100, 101).kind, "above", "1% above");
+    eq(one(100, 100 + 1e-12).pass, true, "float noise inside the 1e-9 % tolerance passes");
+  });
+
+  test("Answer exactly THR below the ground truth passes", function () {
+    eq(one(100, 99.9).pass, true, "99.9 vs 100 at 0.1%");
+    eq(one(100, 99.9).kind, "pass", "kind");
+    eq(one(14.038981536, 14.038981536 * 0.999).pass, true, "GT x 0.999");
+    eq(one(200, 198, 1).pass, true, "198 vs 200 at 1%");
+    eq(one(100, 100).exact, true, "exact match flagged");
+  });
+
+  test("Answer slightly more than THR below fails", function () {
+    var r = one(100, 99.8999);
+    eq([r.pass, r.kind], [false, "below"], "99.8999 vs 100");
+    eq(r.note, "More than 0.1% below the best route.", "note");
+    eq(one(100, 99.89999).pass, false, "99.89999 vs 100");
+    eq(one(200, 197.99, 1).pass, false, "197.99 vs 200 at 1%");
+  });
+
+  test("Model with no result gets an empty row that counts as a fail", function () {
+    var A = run(fx(function (d) { d.results = [{ model: "a", answer: 100, cost: 0.01, steps: 3, latency: 10 }]; d.failOfTheDay = null; }));
+    var b = A.resultById.b;
+    eq(A.results.length, 3, "one row per model");
+    eq([b.missing, b.answer, b.cost, b.steps, b.latency], [true, null, 0, 0, 0], "empty row");
+    eq([b.status, b.kind, b.verdict, b.note], ["fail", "no-result", "Fail", "No result was recorded for this model."], "status");
+    eq([A.passCount, A.failCount], [1, 2], "counts");
+    eq(order(A), ["a", "b", "c"], "order");
+    eq(A.resultById.a.missing, false, "real row is not missing");
+  });
+
+  test("Single model", function () {
+    var A = run(fx(function (d) {
+      d.models = [{ id: "a", name: "Alpha", color: "#111111" }];
+      d.results = [{ model: "a", answer: 100, cost: 0, steps: 2, latency: 3 }];
+      d.log = { a: { pass: "1", cost: [0] } };
+      d.failOfTheDay = null; d.fails = []; d.traces = {};
+    }));
+    eq([A.results.length, A.passCount, A.facts.total, A.facts.allPassed], [1, 1, 1, true], "results");
+    eq([A.standings.length, A.standings[0].rank, A.standings[0].tied], [1, 1, false], "standings");
+    eq([A.facts.bestModel.model, A.facts.leaders], ["a", [{ model: "a", name: "Alpha" }]], "leader");
+    eq([A.N_HIST, A.days, A.daily[0].date, A.noisePts], [1, [3], "2026-01-03", 139], "history");
+  });
+
+  test("Eight models: full ordering, counts and kinds", function () {
+    var A = run(fx(function (d) {
+      d.models = [];
+      for (var i = 1; i <= 8; i++) d.models.push({ id: "m" + i, name: "M" + i, color: "#000000" });
+      d.results = [
+        { model: "m1", answer: 100 }, { model: "m2", answer: 99.95 }, { model: "m3", answer: 99.95 },
+        { model: "m4", answer: 101 }, { model: "m5", answer: null }, { model: "m6", answer: null, "void": true },
+        { model: "m7", answer: 99.5 }
+      ];
+      d.log = {}; d.fails = []; d.failOfTheDay = null; d.traces = {};
+    }));
+    eq(order(A), ["m1", "m2", "m3", "m7", "m4", "m5", "m8", "m6"], "pass by |delta| then name, fail by |delta| then name, void last");
+    eq([A.passCount, A.failCount, A.voidCount, A.counted, A.exactCount], [3, 4, 1, 7, 1], "counts");
+    eq(pluck(A.results, "kind"), ["pass", "pass", "pass", "below", "above", "no-answer", "no-result", "void"], "kinds");
+    eq(A.facts.worstMiss.model, "m5", "worst miss: a missing answer outranks any numeric miss (runner rule)");
+    eq([Object.keys(A.traces).length, A.standings.length], [8, 8], "every model has a trace array and a standings row");
+  });
+
+  test("Evidence links follow the mode (practice vs live)", function () {
+    var L = run(fx(function (d) { d.sample = false; }));
+    eq(L.mode, "live", "mode");
+    eq(L.evidenceUrl(3), "https://github.com/acme/arc/blob/main/runs/live/day-03.json", "live url");
+    eq([L.evidencePath(12), L.todayEvidenceUrl], ["runs/live/day-12.json", "https://github.com/acme/arc/blob/main/runs/live/day-03.json"], "path / today");
+    eq([L.evidenceFolderUrl, L.fails[0].evidenceUrl], ["https://github.com/acme/arc/tree/main/runs/live", "https://github.com/acme/arc/blob/main/runs/live/day-03.json"], "folder / fail link");
+    var P = run(fx());
+    eq([P.mode, P.evidenceUrl(3)], ["practice", "https://github.com/acme/arc/blob/main/runs/practice/day-03.json"], "practice url");
+    eq(P.evidenceUrl(), P.evidenceUrl(3), "no argument means today");
+    eq([P.evidenceUrl(0), P.evidenceUrl("x"), P.evidenceUrl(112)], [null, null, "https://github.com/acme/arc/blob/main/runs/practice/day-112.json"], "edge days");
+  });
+
+  test("Placeholder or non-GitHub repo gives null URLs", function () {
+    var A = run(fx(function (d) { d.config.repo = "https://github.com/YOUR_USERNAME/agent-reality-check"; }));
+    eq([A.repoOk, A.repoUrl, A.methodologyUrl, A.evidenceUrl(1), A.todayEvidenceUrl, A.evidenceFolderUrl], [false, null, null, null, null, null], "links");
+    eq([A.issueUrl({ task: "Swap 5 SOL to JUP please", verify: "Jupiter quote" }), A.fails[0].evidenceUrl], [null, null], "issue / fail link");
+    eq(A.evidencePath(1), "runs/practice/day-01.json", "plain path still available");
+    var v = A.validateSubmission({ task: "Swap 5 SOL to JUP please", verify: "Jupiter quote" });
+    eq([v.ok, v.repoReady, v.message], [false, false, "Submissions open at launch. The public repo isn't live yet."], "validateSubmission");
+    ["", "http://github.com/a/b", "https://gitlab.com/a/b", "https://github.com/onlyowner", null].forEach(function (repo) {
+      eq(run(fx(function (d) { d.config.repo = repo; })).repoUrl, null, "repo " + show(repo));
+    });
+    eq(run(fx(function (d) { d.config.repo = " https://github.com/acme/arc.git/ "; })).repoUrl, "https://github.com/acme/arc", "canonical owner/name");
+  });
+
+  test("Empty or malformed data does not throw", function () {
+    var A = null;
+    noThrow(function () { A = CORE.compute({}); }, "compute({})");
+    eq([A.day, A.totalDays, A.models.length, A.results.length, A.counted, A.hasData], [1, 60, 0, 0, 0, false], "defaults");
+    eq([A.GT, A.gtText, A.repoUrl, A.roadmap.current, A.facts.noneCounted, A.standings], [null, "n/a", null, null, true, []], "empty values");
+    [undefined, null, "junk", 42, [], { models: "x", results: 5, log: [], today: "y", config: null, roadmap: {}, traces: 3, fails: {}, stats: "z" }].forEach(function (bad, i) {
+      noThrow(function () { CORE.compute(bad); }, "bad input #" + i);
+    });
+    eq(CORE.compute({ models: [{ id: "a" }] }).results[0].kind, "no-result", "model only");
+  });
+
+  test("Standings: rate desc, then attempts desc, then name", function () {
+    var A = run(fx(function (d) {
+      d.models = [
+        { id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }, { id: "c", name: "Charlie" },
+        { id: "e", name: "Echo" }, { id: "f", name: "Foxtrot" }, { id: "z", name: "Zulu" }, { id: "y", name: "Yankee" }
+      ];
+      d.log = { a: { pass: "1101" }, b: { pass: "11" }, c: { pass: "1111" }, e: { pass: "0" }, z: { pass: "10" }, y: { pass: "01" } };
+      d.results = []; d.failOfTheDay = null; d.fails = []; d.traces = {};
+    }));
+    eq(pluck(A.standings, "model"), ["c", "b", "a", "y", "z", "e", "f"], "order");
+    eq(pluck(A.standings, "rank"), [1, 2, 3, 4, 5, 6, 7], "rank");
+    eq(pluck(A.standings, "tied"), [false, false, false, true, true, false, false], "tied");
+    eq(pluck(A.standings, "rateText"), ["100%", "100%", "75%", "50%", "50%", "0%", "n/a"], "rateText");
+    eq([A.facts.bestModel.model, pluck(A.facts.leaders, "model")], ["c", ["c", "b"]], "leader and everyone on the top rate");
+  });
+
+  // ---------------------------------------------------------------- more semantics
+  test("Results sort: equal |delta| above and below falls back to name", function () {
+    var A = run(fx(function (d) {
+      d.results = [{ model: "b", answer: 101 }, { model: "a", answer: 99 }, { model: "c", answer: 100 }];
+      d.failOfTheDay = null;
+    }));
+    eq(order(A), ["c", "a", "b"], "Gamma passes; Alpha (-1%) before Beta (+1%)");
+  });
+
+  test("Series: cumulative rate with '-' gaps, right-aligned to today", function () {
+    var A = run(fx(function (d) {
+      d.day = 4; d.date = "2026-01-04";
+      d.models = [{ id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }];
+      d.log = { a: { pass: "-1-0", cost: [0, 0.5, 0, 0.5] }, b: { pass: "10", cost: [1, 1] } };
+      d.results = [{ model: "a", answer: 99 }, { model: "b", answer: 99 }];
+      d.failOfTheDay = null; d.fails = []; d.traces = {};
+    }));
+    eq([A.series.a.rates, A.series.a.outcomes], [[null, 100, 100, 50], [null, 1, null, 0]], "a: void carries the rate, outcome is null");
+    eq([A.series.a.passes, A.series.a.attempts, A.N_HIST, A.FIRST_DAY, A.days], [1, 2, 4, 1, [1, 2, 3, 4]], "history window");
+    eq([A.series.b.ratesAligned, A.series.b.outcomesAligned], [[null, null, 100, 50], [null, null, 1, 0]], "b right-aligned");
+    eq([A.rateAt("b", 1), A.rateAt("b", 2), A.rateAt("nope", 2), A.outcomeAt("a", 2)], [null, 100, null, null], "rateAt / outcomeAt");
+    eq([A.latestRate("a"), A.latest.b], [50, 50], "latest");
+    eq(pluck(A.daily, "counted"), [0, 1, 1, 2], "daily counted");
+    eq(A.daily[3].outcomes, { a: 0, b: 0 }, "daily outcomes");
+    eq(pluck(A.daily, "date"), ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"], "runDate");
+    eq([A.totals.runs, A.totals.computeUsd], [4, 3], "totals");
+  });
+
+  test("Run dates: recorded dates win, counting back from today is the fallback", function () {
+    var A = run(fx(function (d) { d.date = "2026-01-05"; d.dates = { "1": "2026-01-01", "2": "2026-01-03", "3": "2026-01-05" }; }));
+    eq(pluck(A.daily, "date"), ["2026-01-01", "2026-01-03", "2026-01-05"], "skipped calendar days keep every date right");
+    var B = run(fx(function (d) { d.date = "2026-01-05"; d.dates = { "1": "2026-01-02", "2": "bad", "3": 20260105 }; }));
+    eq(pluck(B.daily, "date"), ["2026-01-02", "2026-01-04", "2026-01-05"], "malformed entries fall back to counting back");
+    eq([run(fx(function (d) { d.dates = "nope"; })).runDate(2), run(fx(function (d) { d.dates = ["2025-12-31"]; })).runDate(1)], ["2026-01-02", "2026-01-01"], "non-object dates are ignored");
+  });
+
+  test("Log pass may be an array (1/0/true/false/'1'/'0', anything else is a gap)", function () {
+    var A = run(fx(function (d) { d.log = { a: { pass: [1, 0, true, "1", null, false, "x"] } }; }));
+    eq([A.series.a.outcomes, A.series.a.passes, A.series.a.attempts], [[1, 0, 1, 1, null, 0, null], 3, 5], "outcomes");
+  });
+
+  test("Standings extras: last 7 days, streak (voids skipped), 7-day change", function () {
+    var A = run(fx(function (d) {
+      d.day = 9; d.models = [{ id: "a", name: "Alpha" }, { id: "b", name: "Bravo" }];
+      d.log = { a: { pass: "0111111-1" }, b: { pass: "111111110" } };
+      d.results = []; d.failOfTheDay = null; d.fails = []; d.traces = {};
+    }));
+    var a = A.standings[1], b = A.standings[0];
+    eq([b.model, a.model], ["b", "a"], "order (88.9% before 87.5%)");
+    eq([a.streak, a.last7, a.change7], [{ kind: "pass", length: 7 }, { passes: 6, attempts: 6, rate: 100 }, 37.5], "a");
+    eq([b.streak, b.last7.passes, b.last7.attempts, b.change7], [{ kind: "fail", length: 1 }, 6, 7, -11.1], "b");
+    near(b.last7.rate, 600 / 7, "b last7 rate");
+  });
+
+  test("Totals: runs and compute from the log, average cost per model", function () {
+    var A = run(fx());
+    eq([A.totals.runs, A.totals.storedPct, A.totals.modelCount], [8, 100, 3], "runs");
+    near(A.totals.computeUsd, 0.16, "computeUsd");
+    near(A.totals.avgCostPerRun, 0.02, "avgCostPerRun");
+    near(A.totals.avgCostPerModel.b, 0.04 / 3, "avg b");
+    near(A.series.c.avgCost, 0.03, "avg c");
+    eq(run(fx(function (d) { d.models[1].avgCost = 0.5; d.log.b = { pass: "-01" }; })).series.b.avgCost, 0.5, "model avgCost when the log has no costs");
+    eq(run(fx(function (d) { d.stats = { verifiedPct: 64 }; })).storedPct, 64, "verifiedPct fallback");
+  });
+
+  test("Fails wall: delta, loss, rule and texts per fail", function () {
+    var A = run(fx(function (d) {
+      d.fails.push({ day: 2, model: "a", title: "No answer after 10 steps", gt: 3.3271, answer: null, unit: "SOL" });
+      d.fails.push({ day: 1, model: "b", title: "Off", rule: "outside threshold", gt: 0.405642393, answer: 0.4, unit: "mSOL" });
+    }));
+    var f = A.fails;
+    eq(pluck(f, "model"), ["c", "a", "b"], "input order kept");
+    eq([f[0].delta, f[0].loss, f[0].rule, f[0].isToday, f[0].category], [1, "+1.00%", "above best", true, "Swap routing"], "above-best fail");
+    eq([f[1].loss, f[1].rule, f[1].answerText, f[1].gtText, f[1].isToday, f[1].category], ["no answer", "no answer", "none", "3.3271 SOL", false, "Swap routing"], "no-answer fail");
+    eq([f[2].loss, f[2].answerText, f[2].gtText, f[2].evidencePath], ["-1.39%", "0.4", "0.405642393 mSOL", "runs/practice/day-01.json"], "below fail");
+  });
+
+  test("Fail of the day: kept for a known model and used as that row's note", function () {
+    var A = run(fx());
+    eq(A.failOfTheDay, { model: "c", name: "Gamma", color: "#333333", text: "Answered +1.00% above the best reachable output." }, "failOfTheDay");
+    eq([A.resultById.c.isFailOfTheDay, A.resultById.c.note, A.facts.failOfTheDay.model], [true, A.failOfTheDay.text, "c"], "row");
+    eq(run(fx(function (d) { d.failOfTheDay = null; })).failOfTheDay, null, "null stays null");
+  });
+
+  test("Traces default to [] and steps are normalised", function () {
+    var A = run(fx(function (d) { d.traces.b = [{ t: "weird", x: 5 }, null, { t: "think", x: "hmm", ms: 12 }]; d.traces.c = "nope"; }));
+    eq(A.traces.c, [], "non-array becomes []");
+    eq(A.traces.a[0], { t: "tool", x: "get_quote({})", type: "tool" }, "tool step");
+    eq([A.traces.b[0], A.traces.b[1], A.traces.b[2]], [{ t: "weird", x: "5", type: "other" }, { t: "step", x: "", type: "other" }, { t: "think", x: "hmm", ms: 12, type: "think" }], "odd steps");
+    eq(run(fx(function (d) { delete d.traces; })).traces, { a: [], b: [], c: [] }, "no traces at all");
+    eq(run(fx(function (d) { d.traces.a = ["plain text step"]; })).traces.a[0], { t: "step", x: "plain text step", type: "other" }, "string step keeps its text");
+    eq([run(fx()).evidencePath("12"), run(fx()).runDate("1"), CORE.compute(null).raw], ["runs/practice/day-12.json", "2026-01-01", {}], "numeric-string days; raw is always an object");
+  });
+
+  test("Duplicate result rows: the first one wins", function () {
+    var A = run(fx(function (d) { d.results.splice(1, 0, { model: "a", answer: 50 }); }));
+    eq([A.results.length, A.resultById.a.answer], [3, 100], "dedupe");
+  });
+
+  test("Models: id required, deduped, colour/name/failure fallbacks", function () {
+    var A = run(fx(function (d) {
+      d.models = [{ id: "a" }, { id: "a", name: "Dup" }, { id: "b", color: "red" }, { id: "" }, null, { name: "No id" },
+        { id: "c", name: "Gamma", color: "#ABCDEF", failure: "Most often: no answer (2 of 2 fails)" }];
+    }));
+    eq(pluck(A.models, "id"), ["a", "b", "c"], "ids");
+    eq([A.models[0].name, A.models[0].color, A.models[0].failure, A.models[1].color], ["a", "#8b98a5", "Not enough data yet", "#8b98a5"], "fallbacks");
+    eq([A.models[2].color, A.models[2].failure, A.modelById.c.name, pluck(A.models, "index")], ["#ABCDEF", "Most often: no answer (2 of 2 fails)", "Gamma", [0, 1, 2]], "kept values");
+  });
+
+  test("Slot vs block label, slot number and explorer link", function () {
+    var A = run(fx());
+    eq([A.SLOT, A.SLOT_LABEL, A.task.slotNumber, A.task.slotUrl], ["1,234,567", "Slot", 1234567, "https://explorer.solana.com/block/1234567"], "slot");
+    var B = run(fx(function (d) { delete d.today.slot; d.today.block = 19000000; }));
+    eq([B.SLOT, B.SLOT_LABEL, B.task.slotNumber, B.task.slotUrl], [19000000, "Block", 19000000, null], "block");
+    var C = run(fx(function (d) { delete d.today.slot; }));
+    eq([C.SLOT, C.SLOT_LABEL, C.task.slotUrl], [null, "Block", null], "neither");
+  });
+
+  test("X link from the handle; placeholders give null", function () {
+    eq([run(fx()).xUrl, run(fx()).xHandle], ["https://x.com/acme", "acme"], "handle");
+    eq(run(fx(function (d) { d.config.xHandle = "@acme_1"; })).xUrl, "https://x.com/acme_1", "leading @ stripped");
+    ["YOUR_HANDLE", "", "bad handle!", null].forEach(function (h) {
+      eq(run(fx(function (d) { d.config.xHandle = h; })).xUrl, null, "handle " + show(h));
+    });
+  });
+
+  test("issueUrl builds the GitHub new-issue link; validateSubmission mirrors the old form", function () {
+    var A = run(fx());
+    eq(A.issueUrl({ task: "Swap 5 SOL to JUP", verify: "Jupiter quote", handle: "@me" }),
+      "https://github.com/acme/arc/issues/new?title=%5Btask%5D%20Swap%205%20SOL%20to%20JUP&body=**Task**%0ASwap%205%20SOL%20to%20JUP%0A%0A**How%20to%20verify**%0AJupiter%20quote%0A%0A**Submitted%20by**%0A%40me", "exact url");
+    var long = new Array(101).join("x");
+    var u = A.issueUrl({ task: "  " + long + "  ", verify: "check it" });
+    eq(decodeURIComponent(/[?&]title=([^&]*)/.exec(u)[1]), "[task] " + long.slice(0, 60), "title keeps the first 60 chars");
+    eq(decodeURIComponent(/[?&]body=([^&]*)/.exec(u)[1]), "**Task**\n" + long + "\n\n**How to verify**\ncheck it\n\n**Submitted by**\nanonymous", "body");
+    eq([A.issueUrl({ task: "   " }), A.issueUrl(null)], [null, null], "no task");
+    check(A.issueUrl({ task: "Swap 5 SOL to JUP", check: "alias" }).indexOf("alias") > 0, "'check' works as an alias of 'verify'");
+    eq(A.validateSubmission({ task: "short", verify: "" }).errors, { task: "Describe the task in at least 15 characters.", verify: "Tell us how the answer can be verified." }, "errors");
+    eq(A.validateSubmission({ task: "Swap 5 SOL to JUP please", verify: "Jupiter quote" }).ok, true, "valid");
+  });
+
+  test("Roadmap progress and current phase", function () {
+    var A = run(fx());
+    eq([A.roadmap.currentIndex, A.roadmap.current.name, A.roadmap.next.name, A.roadmap.dayInPhase, A.roadmap.phaseDays, A.roadmap.daysLeft], [0, "Swap routing", "Honeypot detection", 3, 15, 57], "day 3");
+    near(A.roadmap.fraction, 3 / 60, "fraction");
+    near(A.roadmap.phaseFraction, 3 / 15, "phaseFraction");
+    var B = run(fx(function (d) { d.day = 16; }));
+    eq(pluck(B.roadmap.phases, "status"), ["done", "now", "next", "next"], "statuses on day 16");
+    eq([B.roadmap.current.name, B.roadmap.dayInPhase, B.roadmap.next.name, B.facts.phase], ["Honeypot detection", 1, "Yield reality", "Honeypot detection"], "day 16");
+    var C = run(fx(function (d) { d.day = 61; }));
+    eq([C.totalDays, C.roadmap.current, C.roadmap.next, C.roadmap.fraction], [61, null, null, 1], "past the end");
+    eq(run(fx(function (d) { delete d.roadmap; })).roadmap.phases, [], "no roadmap");
+  });
+
+  test("Formatting helpers", function () {
+    eq([CORE.fmtDelta(0.0123), CORE.fmtDelta(-0.5), CORE.fmtDelta(0), CORE.fmtDelta(null), CORE.fmtDelta(1.23456, 4)], ["+0.01%", "-0.50%", "0.00%", "n/a", "+1.2346%"], "fmtDelta");
+    eq([CORE.fmtBps(0.0123), CORE.fmtBps(-0.1), CORE.fmtBps(0), CORE.fmtBps(NaN)], ["+1 bps", "-10 bps", "0 bps", "n/a"], "fmtBps");
+    eq([CORE.fmtAnswer(14.038981536), CORE.fmtAnswer(14.03898153), CORE.fmtAnswer(2), CORE.fmtAnswer(1.5, "SOL"), CORE.fmtAnswer(null),
+      CORE.fmtAnswer(6601620.27653), CORE.fmtAnswer(1.0000000001), CORE.fmtAnswer(-0.0000000001)],
+      ["14.038981536", "14.03898153", "2", "1.5 SOL", "none", "6601620.27653", "1", "0"], "fmtAnswer");
+    eq([CORE.usd(0.12345), CORE.usd(1, 2), CORE.usd(null)], ["$0.123", "$1.00", "$0.000"], "usd");
+    eq([CORE.pct(90.909), CORE.pct(100), CORE.pct(null), CORE.pct(66.666, 0)], ["90.9%", "100%", "n/a", "67%"], "pct");
+    eq([CORE.esc("<a href=\"x\">Tom & Jerry's</a>"), CORE.esc(null)], ["&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;", ""], "esc");
+    eq([CORE.verdict({ pass: true }), CORE.verdict({ pass: false, "void": true }), CORE.verdict({}), CORE.verdict(null)], ["Pass", "Void", "Fail", "Fail"], "verdict");
+    eq([CORE.fmtSeconds(21.14), CORE.fmtSeconds(null)], ["21.1s", "n/a"], "fmtSeconds");
+    eq([CORE.isPass(-0.1, 0.1), CORE.isPass(-0.1001, 0.1), CORE.isPass(1e-7, 0.1), CORE.isPass(null, 0.1), CORE.isPass(0, 0.1)], [true, false, false, false, true], "isPass");
+    eq([CORE.deltaOf(101, 100), CORE.deltaOf(1, 0), CORE.deltaOf(null, 1)], [1, null, null], "deltaOf");
+    var A = run(fx());
+    eq([A.fmtDelta === CORE.fmtDelta, A.isPass(-0.1), A.isPass(-0.2)], [true, true, false], "helpers on ARC use the data's threshold");
+  });
+
+  test("compute() never mutates its input", function () {
+    var d = fx(), before = JSON.stringify(d);
+    run(d);
+    eq(JSON.stringify(d), before, "fixture unchanged");
+  });
+
+  // ---------------------------------------------------------------- today's real data (invariants, valid every day)
+  test("Real data: window.ARC equals a fresh compute and ARC_DATA is not mutated", function () {
+    check(!!REAL && !!LIVE, "window.ARC_DATA and window.ARC exist");
+    if (!REAL || !LIVE) return;
+    var before = JSON.stringify(REAL);
+    var again = CORE.compute(REAL);
+    eq(JSON.stringify(REAL), before, "ARC_DATA unchanged");
+    var strip = function (k, v) { return k === "raw" ? undefined : v; };
+    eq(JSON.stringify(again, strip), JSON.stringify(LIVE, strip), "same output");
+    eq(LIVE.hasData, true, "hasData");
+  });
+
+  test("Real data: one row per known model and the counts add up", function () {
+    if (!LIVE) { check(false, "window.ARC missing"); return; }
+    eq(pluck(LIVE.results, "model").sort(), pluck(LIVE.models, "id").sort(), "rows");
+    eq(LIVE.passCount + LIVE.failCount + LIVE.voidCount, LIVE.results.length, "pass + fail + void");
+    eq(LIVE.counted, LIVE.passCount + LIVE.failCount, "counted excludes void");
+    eq([LIVE.facts.passCount, LIVE.facts.failCount, LIVE.facts.voidCount], [LIVE.passCount, LIVE.failCount, LIVE.voidCount], "facts agree");
+  });
+
+  test("Real data: pass and void re-derived independently from the raw rows", function () {
+    if (!REAL || !LIVE) { check(false, "data missing"); return; }
+    var cfg = REAL.config || {}, today = REAL.today || {};
+    var thr = typeof cfg.passThresholdPct === "number" ? cfg.passThresholdPct : 1;
+    var gt = typeof today.groundTruth === "number" && today.groundTruth !== 0 ? today.groundTruth : null;
+    var seen = {};
+    (REAL.results || []).forEach(function (r) {
+      if (!r || !LIVE.known(r.model) || seen[r.model]) return;
+      seen[r.model] = 1;
+      var a = typeof r.answer === "number" && isFinite(r.answer) ? r.answer : null;
+      var d = a == null || gt == null ? null : (a - gt) / gt * 100;
+      var pass = d != null && d <= 1e-9 && d >= -thr - 1e-9;
+      eq([LIVE.resultById[r.model].pass, LIVE.resultById[r.model]["void"]], [pass, r["void"] === true && a == null], r.model);
+    });
+  });
+
+  test("Real data: results and standings are in the documented order", function () {
+    if (!LIVE) { check(false, "window.ARC missing"); return; }
+    var g = { pass: 0, fail: 1, "void": 2 }, i, p, c;
+    for (i = 1; i < LIVE.results.length; i++) {
+      p = LIVE.results[i - 1]; c = LIVE.results[i];
+      check(g[p.status] < g[c.status] || (g[p.status] === g[c.status] && (abs(p.delta) < abs(c.delta) || (abs(p.delta) === abs(c.delta) && p.name.localeCompare(c.name) <= 0))), "results " + p.model + " before " + c.model);
+    }
+    for (i = 1; i < LIVE.standings.length; i++) {
+      p = LIVE.standings[i - 1]; c = LIVE.standings[i];
+      var rp = p.rate == null ? -1 : p.rate, rc = c.rate == null ? -1 : c.rate;
+      check(rp > rc || (rp === rc && (p.attempts > c.attempts || (p.attempts === c.attempts && p.name.localeCompare(c.name) <= 0))), "standings " + p.model + " before " + c.model);
+    }
+    check(LIVE.standings.length === LIVE.models.length, "one standings row per model");
+  });
+
+  test("Real data: totals and links agree with the log and the mode", function () {
+    if (!REAL || !LIVE) { check(false, "data missing"); return; }
+    var n = 0, anyLog = false;
+    LIVE.models.forEach(function (m) {
+      var L = (REAL.log || {})[m.id];
+      if (L && typeof L.pass === "string") { anyLog = anyLog || L.pass.length > 0; n += L.pass.replace(/[^01]/g, "").length; }
+    });
+    if (anyLog) eq(LIVE.totals.runs, n, "runs = number of 0/1 marks in the log");
+    eq([LIVE.mode, LIVE.facts.sample], [REAL.sample ? "practice" : "live", !!REAL.sample], "mode");
+    eq(LIVE.evidencePath(LIVE.day), "runs/" + LIVE.mode + "/day-" + (LIVE.day < 10 ? "0" : "") + LIVE.day + ".json", "evidence path");
+    if (LIVE.repoOk) check(/^https:\/\/github\.com\/[^\/]+\/[^\/]+\/blob\/main\/runs\/(practice|live)\/day-\d{2,}\.json$/.test(LIVE.todayEvidenceUrl), "todayEvidenceUrl shape");
+    else eq(LIVE.todayEvidenceUrl, null, "no evidence link without a real repo");
+  });
+
+  return out;
+};
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var bust = "?v=" + Date.now();
+  var errors = [];
+  window.addEventListener("error", function (e) { errors.push(e.message); });
+
+  function load(src, cb) {
+    var s = document.createElement("script");
+    s.src = src + bust;
+    s.onload = function () { cb(null); };
+    s.onerror = function () { cb("Could not load " + src); };
+    document.body.appendChild(s);
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function json(v) {
+    return JSON.stringify(v, function (k, x) {
+      if (typeof x === "function") return "[function " + (x.name || k) + "]";
+      if (k === "raw") return "[window.ARC_DATA]";
+      return x;
+    }, 2);
+  }
+
+  load("../site/data.js", function (e1) {
+    if (e1) errors.push(e1);
+    load("../site/core.js", function (e2) {
+      if (e2) errors.push(e2);
+      render();
+    });
+  });
+
+  function render() {
+    var CORE = window.ARC_CORE, ARC = window.ARC;
+    var list = document.getElementById("tests"), sum = document.getElementById("summary");
+    if (!CORE) {
+      sum.textContent = "core.js did not load. " + errors.join(" ");
+      sum.className = "summary bad";
+      return;
+    }
+    var res = window.ARC_TESTS(CORE, window.ARC_DATA, ARC);
+    var failed = 0, checks = 0;
+    res.forEach(function (t, i) {
+      checks += t.checks;
+      if (!t.ok) failed++;
+      var li = el("li");
+      li.appendChild(el("span", "tag " + (t.ok ? "ok" : "bad"), t.ok ? "PASS" : "FAIL"));
+      li.appendChild(el("span", null, (i + 1) + ". " + t.name));
+      li.appendChild(el("span", "n", t.checks + " checks"));
+      if (!t.ok) li.appendChild(el("span", "why", t.failures.join("\n")));
+      list.appendChild(li);
+    });
+    var allOk = failed === 0 && errors.length === 0;
+    sum.textContent = (allOk ? "All passed: " : failed + " of " + res.length + " tests failed: ") + res.length + " tests, " + checks + " assertions." +
+      (errors.length ? " Page errors: " + errors.join(" | ") : "") + "  core " + CORE.version + ", data day " + (ARC ? ARC.day : "?") + ".";
+    sum.className = "summary " + (allOk ? "ok" : "bad");
+    document.title = (allOk ? "PASS " : "FAIL ") + (res.length - failed) + "/" + res.length + " - ARC core tests";
+    window.ARC_TEST_RESULTS = { ok: allOk, tests: res.length, failed: failed, assertions: checks, errors: errors.slice(), results: res };
+
+    if (!ARC) return;
+    // function outputs for today's data
+    var first = ARC.models[0] ? ARC.models[0].id : null;
+    var calls = [
+      ["ARC.evidenceUrl()", ARC.evidenceUrl()],
+      ["ARC.evidenceUrl(ARC.FIRST_DAY)", ARC.evidenceUrl(ARC.FIRST_DAY)],
+      ["ARC.evidencePath()", ARC.evidencePath()],
+      ["ARC.runDate(ARC.FIRST_DAY)", ARC.runDate(ARC.FIRST_DAY)],
+      ["ARC.rateAt(\"" + first + "\", ARC.N_HIST - 1)", ARC.rateAt(first, ARC.N_HIST - 1)],
+      ["ARC.outcomeAt(\"" + first + "\", ARC.N_HIST - 1)", ARC.outcomeAt(first, ARC.N_HIST - 1)],
+      ["ARC.latestRate(\"" + first + "\")", ARC.latestRate(first)],
+      ["ARC.known(\"" + first + "\")", ARC.known(first)],
+      ["ARC.isPass(-0.05)", ARC.isPass(-0.05)],
+      ["ARC.deltaOf(14.02, ARC.GT)", ARC.deltaOf(14.02, ARC.GT)],
+      ["ARC.fmtDelta(-0.0123)", ARC.fmtDelta(-0.0123)],
+      ["ARC.fmtBps(-0.0123)", ARC.fmtBps(-0.0123)],
+      ["ARC.fmtAnswer(ARC.GT, ARC.UNIT)", ARC.fmtAnswer(ARC.GT, ARC.UNIT)],
+      ["ARC.usd(ARC.totals.computeUsd, 2)", ARC.usd(ARC.totals.computeUsd, 2)],
+      ["ARC.pct(ARC.standings[0].rate)", ARC.standings[0] ? ARC.pct(ARC.standings[0].rate) : "n/a"],
+      ["ARC.fmtSeconds(12.34)", ARC.fmtSeconds(12.34)],
+      ["ARC.verdict(ARC.results[0])", ARC.results[0] ? ARC.verdict(ARC.results[0]) : "n/a"],
+      ["ARC.esc('<b>\"x\"</b>')", ARC.esc("<b>\"x\"</b>")],
+      ["ARC.issueUrl({ task, verify, handle })", ARC.issueUrl({ task: "Swap 5 SOL to JUP and report the best output", verify: "Jupiter quote at the frozen slot", handle: "@you" })],
+      ["ARC.validateSubmission({ task: \"\", verify: \"\" })", ARC.validateSubmission({ task: "", verify: "" })]
+    ];
+    var tb = document.querySelector("#calls tbody");
+    calls.forEach(function (c) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, c[0]));
+      tr.appendChild(el("td", null, typeof c[1] === "string" ? c[1] : JSON.stringify(c[1])));
+      tb.appendChild(tr);
+    });
+
+    // the computed object, one collapsible block per top-level key
+    var dump = document.getElementById("dump");
+    var openKeys = { facts: 1, results: 1, standings: 1 };
+    Object.keys(ARC).forEach(function (k) {
+      var v = ARC[k];
+      var type = typeof v === "function" ? "function" : Array.isArray(v) ? "array[" + v.length + "]" : v === null ? "null" : typeof v;
+      var d = el("details");
+      if (openKeys[k]) d.open = true;
+      var s = el("summary");
+      s.appendChild(document.createTextNode(k + " "));
+      s.appendChild(el("span", "t", type + (typeof v !== "object" || v === null ? " = " + (typeof v === "function" ? "f()" : JSON.stringify(v)) : "")));
+      d.appendChild(s);
+      if (v && typeof v === "object") d.appendChild(el("pre", null, json(v)));
+      dump.appendChild(d);
+    });
+  }
+})();
+</script>
+</body>
+</html>

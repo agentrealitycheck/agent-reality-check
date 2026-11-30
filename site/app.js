@@ -1,1111 +1,2009 @@
+/* ARC-6060 front panel                                             site/app.js
+   Renders window.ARC into site/index.html. Load order in index.html:
+     data.js  window.ARC_DATA (runner/run.py rewrites it after each run)
+     core.js  window.ARC_CORE and window.ARC = ARC_CORE.compute(ARC_DATA)
+     app.js   this file
+   Every number on the page comes from window.ARC: nothing here recomputes a
+   pass, a delta, a rate, a rank or a URL. Data strings reach the DOM only
+   through ARC.esc() or textContent.
+
+   Display rules on top of core (each sits next to its code):
+     isExact      "exact" only when the answer equals the ground truth; the
+                  exact count is counted here from ARC.results for that reason
+     deltaShown   a void prints "-" (METHODOLOGY.md); a delta that rounds to
+                  zero prints the decimals it needs ("-0.1 bps")
+     noteOf       an above-ground-truth fail reads "no frozen route offered this
+                  output", and a power-of-ten miss is called a likely decimals
+                  mistake; fixTitle drops the minus sign before "below"
+     failureText  a tie in the runner's "Most often" prints as "Mixed"
+     programView  in practice, past the phase it repeats, the schedule shows
+                  that phase as running and leaves out the live day counts
+
+   What it draws: the dot-matrix result display and readouts (SVG, a 5x7
+   font defined below), 7-segment windows for short values, the CRT history
+   chart, channel keys and trace switches, the calibration report, the trace
+   printer, the meter bank, the fault log, the manual figures, form SR-1 and
+   the 1200 x 675 share card (#card). Under 760px, long secondary blocks fold
+   behind disclosure buttons; without JavaScript nothing is folded.
+   Test hook: window.ARC_DM.normalize(text) returns the string the dot-matrix
+   would print, and ARC_DM.has(char) says whether the font has that glyph. */
 (function () {
   "use strict";
 
-  var D = window.ARC_DATA || {};
-  var NS = "http://www.w3.org/2000/svg";
-  var mqRM = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  var mqSM = window.matchMedia ? window.matchMedia("(max-width: 600px)") : { matches: false };
-  var RM = !!mqRM.matches;
+  var doc = document;
+  function $(id) { return doc.getElementById(id); }
 
-  // ---------- helpers ----------
-  function $(id) { return document.getElementById(id); }
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
+  var A = window.ARC;
+  if (!A || !Array.isArray(A.models)) {
+    var fatal = $("fatal");
+    if (fatal) fatal.hidden = false;
+    return;
   }
-  // SVG element builder. fill/stroke/stop-color values that use var(--x) go into
-  // style, because presentation attributes cannot resolve CSS custom properties.
-  function svg(tag, attrs, parent) {
-    var n = document.createElementNS(NS, tag);
-    for (var k in attrs) {
-      var v = attrs[k];
-      if (v == null) continue;
-      if (typeof v === "string" && v.indexOf("var(") === 0 && (k === "fill" || k === "stroke" || k === "stop-color")) n.style.setProperty(k, v);
-      else n.setAttribute(k, v);
+
+  // ------------------------------------------------------------------ basics
+  var esc = A.esc;
+  var F = A.facts || {};
+  var MODELS = A.models;
+  var N = A.N_HIST || 0;
+  var DAYS = Array.isArray(A.days) ? A.days : [];
+  var RES = A.resultById || {};
+  var TRACES = A.traces || {};
+  var STAND = {};
+  (A.standings || []).forEach(function (s) { STAND[s.model] = s; });
+  var mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function reduced() { return !!(mq && mq.matches); }
+
+  // Channel identity: number + dash pattern + marker shape. Never colour.
+  var PAT = [
+    { dash: "", marker: "circle" },
+    { dash: "7 4", marker: "square" },
+    { dash: "2 3", marker: "triangle" },
+    { dash: "10 3 2 3", marker: "diamond" },
+    { dash: "14 5", marker: "cross" },
+    { dash: "4 2", marker: "plus" },
+    { dash: "1 3", marker: "tridown" },
+    { dash: "12 3 2 3 2 3", marker: "bar" }
+  ];
+  function pat(i) { return PAT[((i % PAT.length) + PAT.length) % PAT.length]; }
+  function chNo(m) { return "CH" + ((m && isFinite(m.index) ? m.index : 0) + 1); }
+  function pad(n, w) { var s = String(n); while (s.length < w) s = "0" + s; return s; }
+  function rep(s, n) { var o = ""; for (var i = 0; i < n; i++) o += s; return o; }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function thrText() { return (Math.round(A.THR * 100) / 100).toFixed(2); }
+  function modelOf(id) { return A.modelById[id] || null; }
+  function cap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function byChannel(list) { return list.slice().sort(function (a, b) { return a.index - b.index; }); }
+  function safe(fn, label) {
+    try { return fn(); } catch (e) { if (window.console && console.error) console.error("[ARC-6060] " + label + " failed:", e); }
+    return undefined;
+  }
+
+  // DOM-safe ids per model; two ids that clean up to the same string get the index appended
+  var SID = {};
+  (function () {
+    var used = {};
+    MODELS.forEach(function (m) {
+      var s = String(m.id).replace(/[^A-Za-z0-9_-]/g, "-") || "m";
+      if (used[s]) s += "-" + m.index;
+      used[s] = true;
+      SID[m.id] = s;
+    });
+  })();
+  function sid(id) { return SID[id] || String(id).replace(/[^A-Za-z0-9_-]/g, "-"); }
+
+  var AMBER = "#ffb000", CRT_BG = "#140d05";
+
+  // ------------------------------------------------------------------ 7-segment digits (SVG polygons)
+  var SEGMAP = {
+    "0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg",
+    "7": "abc", "8": "abcdefg", "9": "abcdfg", "-": "g", " ": "", "_": "d",
+    "A": "abcefg", "b": "cdefg", "C": "adef", "c": "deg", "d": "bcdeg", "E": "adefg", "F": "aefg",
+    "H": "bcefg", "h": "cefg", "L": "def", "n": "ceg", "o": "cdeg", "P": "abefg", "r": "eg",
+    "S": "acdfg", "t": "defg", "U": "bcdef", "u": "cde", "y": "bcdfg"
+  };
+  function seg7(text, h) {
+    var H = 36, W = 19, T = 3.7, t = T / 2, G = 0.65, PITCH = W + 8.5, SK = 0.125;
+    var cells = [];
+    String(text).split("").forEach(function (ch) {
+      if (ch === "." || ch === ",") {
+        var last = cells[cells.length - 1];
+        if (last && !last.dp) { last.dp = ch; return; }
+        cells.push({ c: " ", dp: ch });
+        return;
+      }
+      cells.push({ c: ch, dp: null });
+    });
+    if (!cells.length) cells.push({ c: " ", dp: null });
+    function hs(x1, x2, y) {
+      return [x1, y, x1 + t, y - t, x2 - t, y - t, x2, y, x2 - t, y + t, x1 + t, y + t].map(function (v) { return +v.toFixed(2); }).join(" ");
     }
-    if (parent) parent.appendChild(n);
+    function vs(x, y1, y2) {
+      return [x, y1, x + t, y1 + t, x + t, y2 - t, x, y2, x - t, y2 - t, x - t, y1 + t].map(function (v) { return +v.toFixed(2); }).join(" ");
+    }
+    var S = {
+      a: hs(t + G, W - t - G, t), g: hs(t + G, W - t - G, H / 2), d: hs(t + G, W - t - G, H - t),
+      f: vs(t, t + G, H / 2 - G), b: vs(W - t, t + G, H / 2 - G),
+      e: vs(t, H / 2 + G, H - t - G), c: vs(W - t, H / 2 + G, H - t - G)
+    };
+    var ox = H * SK + 1.5;
+    var lit = [], ghost = [];
+    cells.forEach(function (cell, i) {
+      var x0 = +(ox + i * PITCH).toFixed(2);
+      var key = SEGMAP[cell.c] != null ? cell.c : (SEGMAP[cell.c.toUpperCase()] != null ? cell.c.toUpperCase() : (SEGMAP[cell.c.toLowerCase()] != null ? cell.c.toLowerCase() : " "));
+      var on = SEGMAP[key];
+      "abcdefg".split("").forEach(function (s) {
+        (on.indexOf(s) >= 0 ? lit : ghost).push('<polygon transform="translate(' + x0 + ' 0)" points="' + S[s] + '"/>');
+      });
+      // the decimal point is a full stroke wide (r 2.7 on a 3.7 stroke), so it reads at 20px
+      var DPR = 2.7, dx = +(x0 + W + 4.25).toFixed(2), dy = +(H - DPR).toFixed(2);
+      var dot = '<circle cx="' + dx + '" cy="' + dy + '" r="' + DPR + '"/>';
+      if (cell.dp) {
+        lit.push(dot);
+        if (cell.dp === ",") lit.push('<path d="M' + (dx + 0.8) + " " + dy + " L" + (dx - 1.8) + " " + (dy + 6) + '" stroke-width="' + (t * 1.2).toFixed(2) + '" stroke-linecap="round"/>');
+      } else {
+        ghost.push(dot);
+      }
+    });
+    var VW = +(ox + cells.length * PITCH + 1).toFixed(2), VH = H + 8;
+    var k = (h || 36) / VH;
+    return '<svg class="seg" viewBox="0 0 ' + VW + " " + VH + '" width="' + (VW * k).toFixed(1) + '" height="' + (VH * k).toFixed(1) + '" aria-hidden="true" focusable="false">' +
+      '<g transform="translate(0 1) skewX(-7)"><g class="g">' + ghost.join("") + '</g><g class="l">' + lit.join("") + "</g></g></svg>";
+  }
+  function setSeg(el, digits, h, spoken) {
+    if (!el) return;
+    el.innerHTML = seg7(digits, h) + (spoken ? '<span class="sr-only">' + esc(spoken) + "</span>" : "");
+  }
+
+  // ------------------------------------------------------------------ 5x7 dot-matrix display (SVG)
+  // Rows top to bottom, 5 bits each, written as two hex digits per row (0x10 = left column).
+  var DM_FONT = {
+    "A": "0E1111111F1111", "B": "1E11111E11111E", "C": "0E11101010110E", "D": "1C12111111121C",
+    "E": "1F10101E10101F", "F": "1F10101E101010", "G": "0E11101711110F", "H": "1111111F111111",
+    "I": "0E04040404040E", "J": "0702020202120C", "K": "11121418141211", "L": "1010101010101F",
+    "M": "111B1515111111", "N": "11111915131111", "O": "0E11111111110E", "P": "1E11111E101010",
+    "Q": "0E11111115120D", "R": "1E11111E141211", "S": "0F10100E01011E", "T": "1F040404040404",
+    "U": "1111111111110E", "V": "11111111110A04", "W": "1111111515150A", "X": "11110A040A1111",
+    "Y": "1111110A040404", "Z": "1F01020408101F",
+    "0": "0E11131519110E", "1": "040C040404040E", "2": "0E11010204081F", "3": "1F02040201110E",
+    "4": "02060A121F0202", "5": "1F101E0101110E", "6": "0608101E11110E", "7": "1F010204080808",
+    "8": "0E11110E11110E", "9": "0E11110F01020C",
+    " ": "00000000000000", ".": "00000000000C0C", ",": "000000000C0408", ":": "000C0C000C0C00",
+    ";": "000C0C000C0408", "-": "0000001F000000", "+": "0004041F040400", "/": "00010204081000",
+    "%": "18190204081303", "(": "02040808080402", ")": "08040202020408", "=": "00001F001F0000",
+    "<": "02040810080402", ">": "08040201020408", "?": "0E110102040004", "!": "04040404000004",
+    "'": "0C040800000000", "\"": "0A0A0A00000000", "#": "0A0A1F0A1F0A0A", "_": "0000000000001F",
+    "&": "0C12140815120D", "*": "0004150E150400", "$": "040F140E051E04", "@": "0E11010D15150E",
+    "[": "0E08080808080E", "]": "0E02020202020E", "|": "04040404040404",
+    "~": "00000815020000", "\\": "00100804020100", "^": "040A1100000000", "{": "02040408040402",
+    "}": "08040402040408", "`": "08040200000000"
+  };
+  // Characters the font lacks print as a close stand-in; anything still unknown prints blank, never "?".
+  var DM_SUB = {
+    "\u00b7": "-", "\u2022": "-", "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2015": "-", "\u2212": "-",
+    "\u2264": "<=", "\u2265": ">=", "\u2260": "!=", "\u2248": "~", "\u00b1": "+-", "\u2192": "->", "\u2190": "<-", "\u2191": "^",
+    "\u00d7": "X", "\u00f7": "/", "\u2044": "/", "\u2018": "'", "\u2019": "'", "\u201a": ",", "\u2032": "'",
+    "\u201c": "\"", "\u201d": "\"", "\u201e": "\"", "\u2033": "\"", "\u00ab": "\"", "\u00bb": "\"",
+    "\u00d8": "O", "\u00c6": "AE", "\u0152": "OE", "\u00d0": "D", "\u0110": "D", "\u00de": "TH", "\u0141": "L",
+    "\u0126": "H", "\u0166": "T", "\u20ac": "EUR", "\u00a3": "GBP"
+  };
+  var NBSP = "\u00a0";   // a no-break space: prints blank, and dmWrap never breaks a line on it
+  var dmCache = {};
+  function dmGlyph(c) {
+    if (dmCache[c]) return dmCache[c];
+    var hex = DM_FONT[c] || DM_FONT[" "], rows = [];
+    for (var i = 0; i < 7; i++) rows.push(parseInt(hex.substr(i * 2, 2), 16));
+    dmCache[c] = rows;
+    return rows;
+  }
+  // Upper case with accents dropped (NFKD), stand-ins from DM_SUB, other white space as one space,
+  // and a blank for anything else. No-break spaces are kept.
+  function dmNormalize(s) {
+    s = String(s == null ? "" : s).replace(/\u00a0/g, "\ue000");
+    if (typeof s.normalize === "function") s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+    s = s.replace(/[\u200b-\u200d\u2060\ufeff]/g, "").toUpperCase();
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i);
+      if (c === "\ue000") out += NBSP;
+      else if (DM_FONT[c]) out += c;
+      else if (DM_SUB[c]) out += DM_SUB[c];
+      else out += " ";
+    }
+    return out.replace(/ {2,}/g, function (m) { return m.length > 2 ? "  " : m; }).replace(/^ +| +$/g, "");
+  }
+  function dmWrap(text, cols) {
+    var words = text.split(" "), lines = [], cur = "";
+    words.forEach(function (w) {
+      while (w.length > cols) {
+        if (cur) { lines.push(cur); cur = ""; }
+        lines.push(w.slice(0, cols));
+        w = w.slice(cols);
+      }
+      if (!cur) cur = w;
+      else if ((cur + " " + w).length <= cols) cur += " " + w;
+      else { lines.push(cur); cur = w; }
+    });
+    if (cur || !lines.length) lines.push(cur);
+    return lines;
+  }
+  // rows: [{ text, big }]; small rows wrap, the big row scales down to fit and only wraps when tiny
+  function dmSvg(rows, W) {
+    var ps = W >= 400 ? 2.2 : 2;
+    var colsS = Math.max(6, Math.floor((W + ps) / (6 * ps)));
+    var lines = [];
+    rows.forEach(function (r, ri) {
+      var t = dmNormalize(r.text);
+      if (!t) return;
+      var gapAfter = ri < rows.length - 1 ? (r.big ? 9 : 6) : 0;
+      var chunk = [];
+      if (r.big) {
+        var p = Math.min(5.2, (W) / Math.max(1, t.length * 6 - 1));
+        if (p >= 2.8) chunk.push({ text: t, p: Math.floor(p * 10) / 10 });
+        else {
+          var pb = 2.8, cols = Math.max(4, Math.floor((W + pb) / (6 * pb)));
+          dmWrap(t, cols).forEach(function (l) { chunk.push({ text: l, p: pb }); });
+        }
+      } else {
+        dmWrap(t, colsS).forEach(function (l) { chunk.push({ text: l, p: ps }); });
+      }
+      chunk.forEach(function (c, i) { c.gap = i === chunk.length - 1 ? gapAfter : Math.round(c.p * 2); lines.push(c); });
+    });
+    var y = 0, defs = {}, body = "";
+    lines.forEach(function (ln) {
+      var p = ln.p, d = +(p * 0.8).toFixed(2), key = "dmg" + String(p).replace(".", "_");
+      if (!defs[key]) {
+        var cells = "";
+        for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) cells += "M" + (+(c * p).toFixed(2)) + " " + (+(r * p).toFixed(2)) + "h" + d + "v" + d + "h-" + d + "z";
+        defs[key] = '<pattern id="' + key + '" width="' + (+(6 * p).toFixed(2)) + '" height="' + (+(7 * p).toFixed(2)) + '" patternUnits="userSpaceOnUse"><path d="' + cells + '" fill="' + AMBER + '" fill-opacity=".08"/></pattern>';
+      }
+      var cols = Math.max(1, Math.floor((W + p) / (6 * p)));
+      var lit = "";
+      for (var i = 0; i < ln.text.length; i++) {
+        var g = dmGlyph(ln.text.charAt(i)), x0 = i * 6 * p;
+        for (var r2 = 0; r2 < 7; r2++) {
+          var row = g[r2];
+          if (!row) continue;
+          for (var c2 = 0; c2 < 5; c2++) {
+            if (row & (16 >> c2)) lit += "M" + (+(x0 + c2 * p).toFixed(2)) + " " + (+(r2 * p).toFixed(2)) + "h" + d + "v" + d + "h-" + d + "z";
+          }
+        }
+      }
+      body += '<g transform="translate(0 ' + (+y.toFixed(2)) + ')"><rect width="' + (+(cols * 6 * p - p).toFixed(2)) + '" height="' + (+(7 * p).toFixed(2)) + '" fill="url(#' + key + ')"/>' +
+        (lit ? '<path d="' + lit + '" fill="' + AMBER + '"/>' : "") + "</g>";
+      y += 7 * p + ln.gap;
+    });
+    var Hh = Math.max(1, Math.ceil(y));
+    var defsHtml = Object.keys(defs).map(function (k) { return defs[k]; }).join("");
+    return '<svg viewBox="0 0 ' + W + " " + Hh + '" width="' + W + '" height="' + Hh + '" focusable="false"><defs>' + defsHtml + "</defs>" + body + "</svg>";
+  }
+
+  // ------------------------------------------------------------------ 5x7 readouts for long exact values
+  // The ground truth, the slot and every channel's answer print in the dot-matrix font, not in
+  // 7-segment digits: its "1" is centred in the cell, and . , : sit in a narrow two-dot cell, so a
+  // long number never shows a false gap. Unlit dots ghost at 9%, as in the 7-segment windows. The
+  // exact value is always on the page as text too (sr-only next to the drawing, and in the report).
+  var DM_NARROW = { ".": [0, 0, 0, 0, 0, 3, 3], ",": [0, 0, 0, 0, 3, 1, 2], ":": [0, 3, 3, 0, 3, 3, 0] };
+  function sq(x, y) { return "M" + (+(x + 0.1).toFixed(2)) + " " + (+(y + 0.1).toFixed(2)) + "h.8v.8h-.8z"; }
+  function cellDots(cols) {
+    var d = "";
+    for (var r = 0; r < 7; r++) for (var c = 0; c < cols; c++) d += sq(c, r);
+    return d;
+  }
+  // the unlit cells are drawn once, in the page's sprite, and reused
+  function dmDefs() {
+    if ($("dmc5")) return true;
+    var defs = doc.querySelector(".sprite defs");
+    if (!defs) return false;
+    defs.insertAdjacentHTML("beforeend", '<path id="dmc5" d="' + cellDots(5) + '"/><path id="dmc2" d="' + cellDots(2) + '"/>');
+    return !!$("dmc5");
+  }
+  function dmLine(text, h) {
+    var useDefs = dmDefs();
+    var t = dmNormalize(text) || "-";
+    var x = 0, ghost = "", lit = "";
+    for (var i = 0; i < t.length; i++) {
+      var ch = t.charAt(i), nar = DM_NARROW[ch], cols = nar ? 2 : 5, rows = nar || dmGlyph(ch);
+      if (useDefs) ghost += '<use href="#dmc' + cols + '" x="' + x + '"/>';
+      for (var r = 0; r < 7; r++) {
+        for (var c = 0; c < cols; c++) {
+          if (rows[r] & (1 << (cols - 1 - c))) lit += sq(x + c, r);
+          else if (!useDefs) ghost += sq(x + c, r);
+        }
+      }
+      x += cols + 1;
+    }
+    var VW = Math.max(1, x - 1), k = h / 7;
+    return '<svg class="dmr" viewBox="0 0 ' + VW + ' 7" width="' + (VW * k).toFixed(1) + '" height="' + h + '" aria-hidden="true" focusable="false">' +
+      (useDefs ? '<g class="g">' + ghost + "</g>" : '<path class="g" d="' + ghost + '"/>') + '<path class="l" d="' + lit + '"/></svg>';
+  }
+  function setDm(el, text, h, spoken) {
+    if (!el) return;
+    el.innerHTML = dmLine(text, h) + (spoken ? '<span class="sr-only">' + esc(spoken) + "</span>" : "");
+  }
+  // test hook: what the dot-matrix prints for a string, and whether the font has a glyph
+  window.ARC_DM = Object.freeze({
+    normalize: function (s) { return dmNormalize(s); },
+    has: function (c) { return c === " " || c === NBSP || !!DM_FONT[c] || !!DM_NARROW[c]; }
+  });
+
+  // ------------------------------------------------------------------ marker shapes (CRT, swatches)
+  function marker(kind, x, y, s, stroke, bg, sw) {
+    var h = s / 2, X = +x.toFixed(1), Y = +y.toFixed(1);
+    var line = ' stroke="' + stroke + '" stroke-width="' + (sw || 1.3) + '"';
+    var solid = ' fill="' + stroke + '"' + line, hollow = ' fill="' + bg + '"' + line, open = ' fill="none"' + line;
+    switch (kind) {
+      case "circle": return '<circle cx="' + X + '" cy="' + Y + '" r="' + h + '"' + solid + "/>";
+      case "square": return '<rect x="' + (X - h) + '" y="' + (Y - h) + '" width="' + s + '" height="' + s + '"' + hollow + "/>";
+      case "triangle": return '<path d="M' + X + " " + (Y - h - 0.8) + "L" + (X + h + 0.8) + " " + (Y + h) + "H" + (X - h - 0.8) + 'Z"' + solid + "/>";
+      case "diamond": return '<path d="M' + X + " " + (Y - h - 1.2) + "L" + (X + h + 1.2) + " " + Y + "L" + X + " " + (Y + h + 1.2) + "L" + (X - h - 1.2) + " " + Y + 'Z"' + hollow + "/>";
+      case "cross": return '<path d="M' + (X - h) + " " + (Y - h) + "L" + (X + h) + " " + (Y + h) + "M" + (X + h) + " " + (Y - h) + "L" + (X - h) + " " + (Y + h) + '"' + open + "/>";
+      case "plus": return '<path d="M' + (X - h - 0.8) + " " + Y + "H" + (X + h + 0.8) + "M" + X + " " + (Y - h - 0.8) + "V" + (Y + h + 0.8) + '"' + open + "/>";
+      case "tridown": return '<path d="M' + X + " " + (Y + h + 0.8) + "L" + (X + h + 0.8) + " " + (Y - h) + "H" + (X - h - 0.8) + 'Z"' + hollow + "/>";
+      default: return '<rect x="' + (X - h - 1) + '" y="' + (Y - h / 2) + '" width="' + (s + 2) + '" height="' + h + '"' + solid + "/>";
+    }
+  }
+  function swatch(m) {
+    var p = pat(m.index);
+    return '<svg class="swatch" viewBox="0 0 48 14" aria-hidden="true" focusable="false">' +
+      '<path d="M4 7H44" stroke="' + AMBER + '" stroke-width="1.6"' + (p.dash ? ' stroke-dasharray="' + p.dash + '"' : "") + "/>" +
+      marker(p.marker, 24, 7, 6, AMBER, CRT_BG, 1.4) + "</svg>";
+  }
+  // a short dash sample with the marker in the middle, for chart legends
+  function keySample(m, x, y, sw, len) {
+    var p = pat(m.index), L = len || 18;
+    return '<path d="M' + (+x.toFixed(1)) + " " + (+y.toFixed(1)) + "h" + L + '" stroke="' + AMBER + '" stroke-width="' + (sw || 1.5) + '"' + (p.dash ? ' stroke-dasharray="' + p.dash + '"' : "") + "/>" +
+      marker(p.marker, x + L / 2, y, 6, AMBER, CRT_BG, 1.3);
+  }
+
+  // ------------------------------------------------------------------ state
+  // cursor: the committed day index (slider, keys, a click on the display).
+  // preview: a day the pointer hovers on the display, shown but not announced.
+  var state = { sel: null, cursor: Math.max(0, N - 1), preview: null, mode: "rate", vis: {}, full: false };
+  MODELS.forEach(function (m) { state.vis[m.id] = true; });
+  function viewIndex() { return state.preview != null ? state.preview : state.cursor; }
+
+  // ------------------------------------------------------------------ copy helpers
+  // "Exact" means the answer equals the ground truth to the last digit. Core's exact flag also
+  // accepts the scorer's rounding margin of 1e-9 percent, which for a ground truth of 100 SOL or
+  // more is wider than one lamport, so the page asks for equality before it prints "exact".
+  function isExact(r) { return !!r && !!r.exact && r.answer != null && A.GT != null && r.answer === A.GT; }
+  var EXACT_N = (A.results || []).filter(isExact).length;
+  function headline() {
+    if (!A.hasData) return "No channels configured";
+    if (F.noneCounted) return F.total ? "No counted results" : "No results yet";
+    if (F.allPassed) return F.counted === 1 ? "1 of 1 passed" : "All " + F.counted + " passed";
+    return F.passCount + " of " + F.counted + " passed";
+  }
+  function countBits() {
+    var bits = [plural(F.failCount || 0, "fail", "fails"), plural(F.voidCount || 0, "void", "voids")];
+    if (EXACT_N) bits.push(EXACT_N + " exact");
+    return bits;
+  }
+  function countsText(sep) {
+    if (!A.hasData) return "";
+    return countBits().join(sep);
+  }
+  var KIND_SHORT = { "no-answer": "no answer", "no-result": "no result", above: "above GT", below: "below band", unscored: "not scored" };
+  function faultTarget() {
+    var fo = A.failOfTheDay;
+    if (fo && RES[fo.model]) return RES[fo.model];
+    if (F.worstMiss && RES[F.worstMiss.model]) return RES[F.worstMiss.model];
+    return null;
+  }
+  function nb(s) { return String(s).replace(/ /g, NBSP); }
+  function countsDm() {
+    if (!A.hasData) return "";
+    return countBits().map(nb).join("  ");
+  }
+  // Older runner fault titles sign the loss ("Answered -0.17% below the best route", where "below"
+  // already gives the direction) and count "steps" where the page says "tool calls".
+  function fixTitle(s) {
+    return String(s == null ? "" : s)
+      .replace(/\bAnswered -(\d[\d.,]*%) below\b/g, "Answered $1 below")
+      .replace(/\bafter (\d+) steps\b/g, "after $1 tool calls");
+  }
+  // An answer a power of ten away from the ground truth is almost always a decimals mistake.
+  function decimalsHint(r) {
+    if (!r || r.answer == null || A.GT == null || !(r.answer > 0) || !(A.GT > 0)) return "";
+    var ratio = r.answer / A.GT, k = Math.round(Math.log(ratio) / Math.LN10);
+    if (!k || !isFinite(k) || Math.abs(ratio / Math.pow(10, k) - 1) > 0.01) return "";
+    var f = Math.pow(10, Math.abs(k)).toLocaleString("en-US");
+    return k > 0 ? " About " + f + " times the ground truth, likely a decimals mistake." : " About 1/" + f + " of the ground truth, likely a decimals mistake.";
+  }
+  // The note under a result. Core calls an above-ground-truth answer a "hallucinated route", a cause
+  // the scorer cannot know (the ones seen so far were decimals mistakes on a real route), so the
+  // page says what is known: no frozen route offered that output.
+  function noteOf(r) {
+    if (!r) return "";
+    var fo = A.failOfTheDay;
+    var runnerText = !!(r.isFailOfTheDay && fo && fo.text);
+    var n = runnerText ? fixTitle(r.note) : r.note;
+    if (r.kind === "above" && !runnerText) n = "Above the ground truth: no frozen route offered this output.";
+    if (r.pass && r.delta > 0) n = "Above the ground truth by less than the 1e-9 percent rounding margin. Pass.";
+    if (r.kind === "above" || (r.kind === "below" && !runnerText)) n += decimalsHint(r);
     return n;
   }
-  function text(parent, attrs, str) { var t = svg("text", attrs, parent); t.textContent = str; return t; }
-  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
-  function isNum(v) { return typeof v === "number" && isFinite(v); }
-  function num(v, d) { return isNum(v) ? v : d; }
-  function fmtDelta(d) { return isNum(d) ? (d > 0 ? "+" : "") + d.toFixed(2) + "%" : "n/a"; }
-  function fmtBps(d) { return isNum(d) ? (d > 0 ? "+" : "") + Math.round(d * 100) + " bps" : "n/a"; }
-  function pct(v) { return isNum(v) ? (Math.round(v * 10) / 10) + "%" : "n/a"; }
-  function usd(v, dec) { return "$" + num(v, 0).toFixed(dec == null ? 3 : dec); }
-  function f2(v) { return v.toFixed(2); }
-  function on(mq, fn) { if (mq.addEventListener) mq.addEventListener("change", fn); else if (mq.addListener) mq.addListener(fn); }
-  function safe(name, fn) {
-    try { fn(); } catch (e) { if (window.console) console.warn("[ARC] " + name + " skipped:", e); }
+  function faultShort() {
+    var r = faultTarget();
+    if (r) {
+      var more = Math.max(0, (F.failCount || 0) - 1);
+      return "Fault " + nb(chNo(modelOf(r.model)) + " " + r.name + ":") + " " + nb(KIND_SHORT[r.kind] || "fail") + (more ? " " + nb("+" + more + " more") : "");
+    }
+    if (F.allPassed) return "No faults";
+    if (F.noneCounted && F.total) return "All channels void";
+    return "";
+  }
+  // the runner keeps a provider error on the forced final answer turn as a fail (no answer), not a void
+  function providerErrorAfterLimit(id) {
+    var r = RES[id], st = TRACES[id] || [];
+    if (!r || r.status !== "fail" || !st.length) return null;
+    var last = st[st.length - 1];
+    if (!last || last.type !== "error" || !/^\s*API error/i.test(last.x || "")) return null;
+    var m = /API error\s+(\d{3})/i.exec(last.x || "");
+    return { code: m ? m[1] : "" };
+  }
+  function verdictSpoken(r) {
+    if (!r) return "no result";
+    var a = r.answer == null ? (r.kind === "void" ? "provider error" : "no answer") : "answer " + r.answerText + (A.UNIT ? " " + A.UNIT : "");
+    return r.verdict + ", " + a;
+  }
+  // a small non-zero value with as few decimals as show a digit ("-0.1"), in exponent form past hi
+  function fine(v, lo, hi) {
+    var sign = v < 0 ? "-" : "+";
+    for (var dp = lo; dp <= hi; dp++) {
+      var s = Math.abs(v).toFixed(dp);
+      if (/[1-9]/.test(s)) return sign + s;
+    }
+    return sign + Math.abs(v).toExponential(1);
+  }
+  // A void has no answer and no delta: it prints "-", as METHODOLOGY.md says; a missing delta prints
+  // "n/a" once (none: true). A delta that rounds to zero prints with the decimals it needs ("-0.1 bps",
+  // "-0.000004 bps"), never a sign in front of "<".
+  function deltaShown(r) {
+    if (r.status === "void") return { pct: "-", bps: "-", none: true };
+    if (r.delta == null) return { pct: r.deltaText, bps: r.bpsText, none: true };
+    var pct = r.deltaText, bps = r.bpsText;
+    if (isExact(r)) { pct = "0.00%"; bps = "0 bps"; }
+    else {
+      if (/^[+-]?0\.00%$/.test(pct)) pct = fine(r.delta, 3, 8) + "%";
+      if (/^[+-]?0 bps$/.test(bps)) bps = fine(r.delta * 100, 1, 6) + " bps";
+    }
+    return { pct: pct, bps: bps };
+  }
+  function answerShown(r) { return r.status === "void" ? "-" : r.answerText; }
+  function outcomeWord(o) { return o === 1 ? "pass" : o === 0 ? "fail" : "void or no run"; }
+
+  // per-channel answer readout: amber dot-matrix, red when the channel failed today
+  function chanRead(r) {
+    var text, note, fault = !!r && r.status === "fail";
+    if (!r) { text = "----"; note = "no result"; }
+    else if (r.kind === "void") { text = "----"; note = "void"; }
+    else if (r.kind === "no-result") { text = "----"; note = "no result"; }
+    else if (r.answer == null) { text = "NONE"; note = "no answer"; }
+    else { text = r.answerText; note = r.kind === "unscored" ? "not scored" : deltaShown(r).bps; }
+    return '<span class="chan-led' + (fault ? " fault" : "") + '">' + dmLine(text, 15) + '</span><span class="chan-bps">' + esc(note) + "</span>";
   }
 
-  // ---------- normalise data ----------
-  D.config = D.config || {};
-  D.today = D.today || {};
-  D.stats = D.stats || {};
-  var THR = num(D.config.passThresholdPct, 1);
-  var MAXSTEPS = Math.max(1, Math.round(num(D.config.maxSteps, 10)));
-  var REPO = String(D.config.repo || "");
-  var REPO_OK = /^https:\/\/github\.com\/[^\/]+\/[^\/]+/.test(REPO) && REPO.indexOf("YOUR_USERNAME") === -1;
-  var DAY = Math.max(1, Math.round(num(D.day, 1)));
-  var TOTAL = Math.max(DAY, Math.round(num(D.totalDays, 60)));
-  var SAMPLE = !!D.sample;
-
-  var models = (Array.isArray(D.models) ? D.models : []).filter(function (m) { return m && m.id; });
-  var M = {};
-  models.forEach(function (m) {
-    m.name = m.name || m.id;
-    m.color = /^#[0-9a-f]{3,8}$/i.test(m.color || "") ? m.color : "#8b98a5";
-    M[m.id] = m;
-  });
-  function known(id) { return Object.prototype.hasOwnProperty.call(M, id); }
-
-  var GT = isNum(D.today.groundTruth) && D.today.groundTruth !== 0 ? D.today.groundTruth : null;
-  var UNIT = D.today.unit || "";
-  var SLOT = D.today.slot != null ? D.today.slot : D.today.block;
-  var SLOT_LABEL = D.today.slot != null ? "Slot" : "Block";
-  function gtText() { return GT == null ? "n/a" : GT + " " + UNIT; }
-
-  var traces = {};
-  models.forEach(function (m) { traces[m.id] = Array.isArray((D.traces || {})[m.id]) ? D.traces[m.id] : []; });
-
-  // results: drop unknown models and duplicates, add an empty row for any model without one
-  var seen = {};
-  var rawResults = (Array.isArray(D.results) ? D.results : []).filter(function (r) {
-    if (!r || !known(r.model) || seen[r.model]) return false;
-    seen[r.model] = true; return true;
-  });
-  models.forEach(function (m) { if (!seen[m.id]) rawResults.push({ model: m.id, answer: null, cost: 0, steps: 0, latency: 0 }); });
-
-  function deltaOf(answer, gt) {
-    if (!isNum(answer) || !isNum(gt) || gt === 0) return null;
-    var d = ((answer - gt) / gt) * 100;
-    return isFinite(d) ? d : null;
+  // ------------------------------------------------------------------ masthead
+  function renderMast() {
+    $("np-run").innerHTML = [A.date, A.category].filter(Boolean).map(function (s) { return '<span class="nw">' + esc(s) + "</span>"; }).join(' <span class="np-sep">/</span> ');
+    if (A.sample) {
+      $("demo-lamp").classList.add("on");
+      $("mode-label").textContent = "Practice mode";
+      $("mode-note").textContent = "Practice run. Not the live benchmark.";
+    } else {
+      $("np-mode").classList.add("is-live");
+      $("mode-label").textContent = "Live run";
+      $("mode-note").textContent = "Public benchmark run.";
+    }
+    var links = [];
+    if (A.repoUrl) links.push('<a class="key key-sm" href="' + esc(A.repoUrl) + '" rel="noopener">GitHub</a>');
+    if (A.xUrl) links.push('<a class="key key-sm" href="' + esc(A.xUrl) + '" rel="noopener" aria-label="X: @' + esc(A.xHandle) + '"><b>X</b>@' + esc(A.xHandle) + "</a>");
+    $("np-links").innerHTML = links.join("");
+    doc.title = "Agent Reality Check: day " + A.day + " of " + A.totalDays + (A.sample ? " (practice)" : "");
   }
-  function passes(d) { return d != null && d <= 1e-9 && d >= -THR - 1e-9; }
 
-  var results = rawResults.map(function (r) {
-    var a = isNum(r.answer) ? r.answer : null;
-    var d = deltaOf(a, GT);
-    return { model: r.model, answer: a, delta: d, pass: passes(d), void: r.void === true && a == null, cost: num(r.cost, 0), steps: Math.max(0, num(r.steps, 0)), latency: Math.max(0, num(r.latency, 0)) };
-  }).sort(function (a, b) {
-    if (a.pass !== b.pass) return a.pass ? -1 : 1;
-    var da = a.delta == null ? Infinity : Math.abs(a.delta), db = b.delta == null ? Infinity : Math.abs(b.delta);
-    return (da === db ? 0 : da - db) || M[a.model].name.localeCompare(M[b.model].name);
-  });
-  var R = {};
-  results.forEach(function (r) { R[r.model] = r; });
-  // void = provider API failed: not counted as a pass or a fail
-  var voidCount = results.filter(function (r) { return r.void; }).length;
-  var failCount = results.filter(function (r) { return !r.pass && !r.void; }).length;
-  var passCount = results.length - failCount - voidCount;
-  function verdict(r) { return r.pass ? "Pass" : r.void ? "Void" : "Fail"; }
-
-  var fotd = D.failOfTheDay && known(D.failOfTheDay.model) ? D.failOfTheDay : null;
-  var fails = (Array.isArray(D.fails) ? D.fails : []).filter(function (x) { return x && known(x.model); });
-
-  // per-model series: cumulative pass rate from the daily log (fallback: legacy `history`)
-  var S = {};
-  var N_HIST = 0;
-  models.forEach(function (m) {
-    var L = (D.log || {})[m.id], rates = [], outcomes = [], costs = [], p = 0, a = 0;
-    if (L && L.pass != null) {
-      var arr = typeof L.pass === "string" ? L.pass.split("") : (Array.isArray(L.pass) ? L.pass : []);
-      arr.forEach(function (c) {
-        var o = (c === "1" || c === 1 || c === true) ? 1 : (c === "0" || c === 0 || c === false) ? 0 : null;
-        outcomes.push(o);
-        if (o != null) { a++; p += o; }
-        rates.push(a ? (p / a) * 100 : null);
-      });
-      costs = (Array.isArray(L.cost) ? L.cost : []).filter(isNum);
-    } else if (Array.isArray((D.history || {})[m.id])) {
-      rates = D.history[m.id].map(function (v) { return isNum(v) ? v : null; });
-    }
-    var avg = costs.length ? costs.reduce(function (s, v) { return s + v; }, 0) / costs.length : num(m.avgCost, null);
-    S[m.id] = { rates: rates, outcomes: outcomes, passes: p, attempts: a, costs: costs, avgCost: avg, hasLog: outcomes.length > 0 };
-    N_HIST = Math.max(N_HIST, rates.length);
-  });
-  var FIRST_DAY = DAY - N_HIST + 1;
-  // value of model id at global index i (series are right-aligned to today)
-  function rateAt(id, i) { var r = S[id].rates, k = i - (N_HIST - r.length); return k >= 0 && k < r.length ? r[k] : null; }
-  function latestRate(id) { for (var i = N_HIST - 1; i >= 0; i--) { var v = rateAt(id, i); if (v != null) return v; } return null; }
-
-  // totals derived from the log
-  var runsTotal = 0, computeUsd = 0, anyLog = false;
-  models.forEach(function (m) {
-    var s = S[m.id];
-    if (s.hasLog) { anyLog = true; runsTotal += s.outcomes.filter(function (o) { return o != null; }).length; }
-    computeUsd += s.costs.reduce(function (t, v) { return t + v; }, 0);
-  });
-  if (!anyLog) { runsTotal = num(D.stats.runsTotal, 0); computeUsd = num(D.stats.computeUsd, computeUsd); }
-  var storedPct = num(D.stats.storedPct, num(D.stats.verifiedPct, 0));
-
-  function runDate(day) {
-    var t = Date.parse(D.date);
-    if (!isFinite(t)) return null;
-    var d = new Date(t - (DAY - day) * 86400000);
-    return d.toISOString().slice(0, 10);
+  // ------------------------------------------------------------------ result display and readouts
+  var dmRaf = 0;
+  function drawDm() {
+    var host = $("dm-glass");
+    if (!host) return;
+    var W = Math.floor(host.clientWidth);
+    if (W < 40) return;
+    var rows = [
+      { text: A.hasData ? A.task.title : "" },
+      { text: headline(), big: true },
+      { text: countsDm() },
+      { text: faultShort() }
+    ];
+    host.innerHTML = dmSvg(rows, W);
   }
-  function runUrl(day) { var d = runDate(day); return REPO_OK && d ? REPO.replace(/\/$/, "") + "/tree/main/runs/" + d : null; }
-
-  // ---------- shared material defs (gradients reused by every hardware svg) ----------
-  safe("defs", function () {
-    var s = svg("svg", { width: 0, height: 0, "aria-hidden": "true", focusable: "false" });
-    s.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-    var defs = svg("defs", {}, s);
-    function lin(id, x2, y2, stops) {
-      var g = svg("linearGradient", { id: id, x1: 0, y1: 0, x2: x2, y2: y2 }, defs);
-      stops.forEach(function (st) { svg("stop", { offset: st[0], "stop-color": st[1], "stop-opacity": st[2] == null ? 1 : st[2] }, g); });
+  function renderReadouts() {
+    $("dm-task").textContent = "Task: " + A.task.title + ".";
+    $("result-title").textContent = "Today: " + headline() + ".";
+    $("dm-counts").textContent = countsText(", ") ? cap(countsText(", ")) + "." : "";
+    var fr = faultTarget();
+    $("dm-fault").textContent = fr
+      ? "Today's fault: " + chNo(modelOf(fr.model)) + " " + fr.name + ". " + noteOf(fr)
+      : (F.allPassed ? "No faults today." : (F.noneCounted && F.total ? "Every channel was void: provider errors, not counted." : ""));
+    drawDm();
+    var host = $("dm-glass");
+    if (host && window.ResizeObserver) {
+      var lastW = 0;
+      new ResizeObserver(function () {
+        var w = Math.floor(host.clientWidth);
+        if (w === lastW) return;
+        lastW = w;
+        if (dmRaf) cancelAnimationFrame(dmRaf);
+        dmRaf = requestAnimationFrame(function () { dmRaf = 0; drawDm(); });
+      }).observe(host);
     }
-    function rad(id, stops) {
-      var g = svg("radialGradient", { id: id }, defs);
-      stops.forEach(function (st) { svg("stop", { offset: st[0], "stop-color": st[1], "stop-opacity": st[2] == null ? 1 : st[2] }, g); });
-    }
-    lin("arcShroud", 0, 1, [[0, "var(--shroud-1)"], [1, "var(--shroud-2)"]]);
-    lin("arcSpreader", 0, 1, [[0, "#6b7785"], [0.4, "#3a4552"], [1, "#1a2129"]]);
-    lin("arcFin", 1, 0, [[0, "#0a0e13"], [0.5, "var(--fin)"], [1, "#0a0e13"]]);
-    lin("arcMetal", 1, 0, [[0, "#4e5862"], [0.5, "var(--metal)"], [1, "#454e58"]]);
-    lin("arcLcd", 0, 1, [[0, "#0d2a1d"], [1, "#06120c"]]);
-    rad("arcScorch", [[0, "#ffd29a", 0.95], [0.3, "#ff7b5a", 0.7], [0.7, "#3a1310", 0.6], [1, "#0d1117", 0]]);
-    rad("arcGlow", [[0, "var(--pass)", 0.28], [1, "var(--pass)", 0]]);
-    document.body.insertBefore(s, document.body.firstChild);
-  });
 
-  // ---------- chrome ----------
-  safe("chrome", function () {
-    if (SAMPLE) {
-      $("sampleBanner").hidden = false;
-      if (!document.querySelector('meta[name="robots"]')) {
-        var meta = document.createElement("meta");
-        meta.name = "robots"; meta.content = "noindex";
-        document.head.appendChild(meta);
+    var gt = A.GT == null ? "--------" : A.fmtAnswer(A.GT);
+    setDm($("ro-gt"), gt, 28, A.GT == null ? "No ground truth today" : A.gtText);
+    $("ro-unit").textContent = A.GT == null ? "n/a" : (A.UNIT || "");
+    setSeg($("ro-day"), String(A.day), 30, "Day " + A.day + " of " + A.totalDays);
+    $("ro-of").textContent = "of " + A.totalDays;
+    $("ro-slot-label").textContent = A.SLOT_LABEL;
+    setDm($("ro-slot"), A.SLOT == null ? "--------" : String(A.SLOT), 18, A.SLOT == null ? "Not recorded" : String(A.SLOT));
+    setSeg($("ro-lo"), "-" + thrText(), 22, "Pass band from minus " + thrText() + " percent");
+    setSeg($("ro-hi"), "0.00", 22, "to 0 percent of the ground truth");
+  }
+
+  // ------------------------------------------------------------------ channel select (the printer's tabs) and trace switches
+  function renderChannels() {
+    var host = $("channels");
+    if (!MODELS.length) {
+      host.removeAttribute("role");
+      host.innerHTML = '<p class="chan-bps">No channels configured.</p>';
+      return;
+    }
+    var cols = MODELS.length <= 5 ? MODELS.length : Math.ceil(MODELS.length / 2);
+    host.style.setProperty("--cols", cols);
+    host.innerHTML = MODELS.map(function (m, i) {
+      var r = RES[m.id];
+      var st = r ? r.status : null;
+      function lamp(k, label) {
+        var on = st === k;
+        return '<span class="lampcell' + (on ? " is-lit" : "") + '"><i class="lamp' + (on ? " on" : "") + '"></i>' + label + "</span>";
       }
-      var th0 = document.querySelector("#resultsTable thead th");
-      if (th0) th0.insertAdjacentHTML("beforeend", ' <span class="tag-sample">SAMPLE</span>');
-      var cap = document.querySelector("#resultsTable caption");
-      if (cap) cap.textContent = "Today's results per model (sample data)";
-    }
-    if (REPO_OK) $("ghLink").href = REPO;
-    else { var gh = $("ghLink"); gh.removeAttribute("href"); gh.setAttribute("aria-disabled", "true"); gh.title = "Repo link coming at launch"; }
-    Array.prototype.forEach.call(document.querySelectorAll(".thr"), function (el) { el.textContent = THR; });
-    $("maxSteps").textContent = MAXSTEPS;
-    $("nModels").textContent = models.length;
-    var meth = $("methLink");
-    if (REPO_OK) meth.href = REPO.replace(/\/$/, "") + (D.config.methodologyPath || "/blob/main/METHODOLOGY.md");
-    else meth.removeAttribute("href");
-    var ru = runUrl(DAY);
-    $("runLinkWrap").innerHTML = ru
-      ? '<a class="ilink" href="' + esc(ru) + '" target="_blank" rel="noopener">Today’s run folder</a>'
-      : '<span class="mono">runs/' + esc(runDate(DAY) || "YYYY-MM-DD") + "/</span>";
-    $("footStamp").textContent = (SAMPLE ? "Sample data · " : "") + "Last run " + (D.date || "n/a") + (SLOT != null ? " · " + SLOT_LABEL.toLowerCase() + " " + SLOT : "");
-  });
+      return '<div class="chan' + (i % cols === 0 ? " rs-d" : "") + (i % 3 === 0 ? " rs-t" : "") + (st === "fail" ? " is-fault" : "") + '" role="none" data-model="' + esc(m.id) + '">' +
+        '<div class="chan-top" aria-hidden="true"><span class="chan-no">' + chNo(m) + "</span>" + swatch(m) + "</div>" +
+        '<button type="button" role="tab" class="key chan-key" id="tab-' + sid(m.id) + '" aria-selected="false" aria-controls="trace-' + sid(m.id) + '" tabindex="-1" data-model="' + esc(m.id) + '">' +
+          '<span class="sr-only">' + chNo(m) + " </span><span class=\"nm\">" + esc(m.name) + '</span><span class="sr-only">. Today: ' + esc(verdictSpoken(r)) + ".</span></button>" +
+        '<div class="lamps" aria-hidden="true">' + lamp("pass", "Pass") + lamp("fail", "Fail") + lamp("void", "Void") + "</div>" +
+        '<div class="chan-read" aria-hidden="true">' + chanRead(r) + "</div>" +
+        "</div>";
+    }).join("");
 
-  // ---------- hero ----------
-  safe("hero", function () {
-    var eb = $("heroEyebrow");
-    eb.textContent = (SAMPLE ? "SAMPLE · " : "") + "Day " + DAY + " · " + (D.category || "") + " · " + (D.date || "");
-    if (SAMPLE) eb.classList.add("is-sample");
-    var n = results.length - voidCount;
-    $("heroTitle").innerHTML = n === 0
-      ? "Same tools. Same task."
-      : failCount === 0
-        ? "Same tools. Same task.<br>All " + n + " models passed today."
-        : "Same tools. Same task.<br><em>" + failCount + " of " + n + " models</em> got it wrong today.";
-    if (voidCount && n > 0) $("heroTitle").innerHTML += '<span class="void-note"> ' + voidCount + " run" + (voidCount > 1 ? "s" : "") + " voided (provider API error).</span>";
-    $("heroMeta").innerHTML =
-      "<div><dt>Ground truth</dt><dd>" + esc(gtText()) + "</dd></div>" +
-      "<div><dt>Source</dt><dd>" + esc(String(D.today.source || "n/a").split(",")[0]) + "</dd></div>" +
-      "<div><dt>" + SLOT_LABEL + "</dt><dd>" + esc(SLOT != null ? "#" + SLOT : "n/a") + "</dd></div>";
-  });
-
-  // orthogonal PCB trace: horizontal, 45deg chamfer, vertical, chamfer, horizontal
-  function ortho(x0, y0, xv, y1, x2, c) {
-    c = c == null ? 6 : c;
-    var dy = y1 - y0;
-    if (Math.abs(dy) < 2 * c + 0.5) return "M" + f2(x0) + " " + f2(y0) + " H" + f2(xv) + " V" + f2(y1) + " H" + f2(x2);
-    var sg = dy > 0 ? 1 : -1, sx1 = xv > x0 ? 1 : -1, sx2 = x2 > xv ? 1 : -1;
-    return "M" + f2(x0) + " " + f2(y0) +
-      " H" + f2(xv - sx1 * c) + " L" + f2(xv) + " " + f2(y0 + sg * c) +
-      " V" + f2(y1 - sg * c) + " L" + f2(xv + sx2 * c) + " " + f2(y1) +
-      " H" + f2(x2);
+    // Enter or Space on a key (a click with detail 0) also takes keyboard users to the printed trace,
+    // which sits after the report in the page; a pointer click only selects.
+    host.addEventListener("click", function (e) {
+      var t = e.target.closest('[role="tab"]');
+      var kb = e.detail === 0;
+      if (t && host.contains(t)) selectChannel(t.getAttribute("data-model"), { feed: true, hash: true, scroll: kb, focus: kb });
+    });
+    host.addEventListener("keydown", function (e) {
+      var list = Array.prototype.slice.call(host.querySelectorAll('[role="tab"]'));
+      var i = list.indexOf(doc.activeElement);
+      if (i < 0) return;
+      var j = null;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % list.length;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + list.length) % list.length;
+      else if (e.key === "Home") j = 0;
+      else if (e.key === "End") j = list.length - 1;
+      if (j == null) return;
+      e.preventDefault();
+      list[j].focus();
+      selectChannel(list[j].getAttribute("data-model"), { feed: true, hash: true });
+    });
   }
-  // lane order that keeps fan-in traces from crossing
-  function lanes(sy, ey, finalLeft) {
-    var downs = [], ups = [], out = [];
-    sy.forEach(function (y, i) { (ey[i] >= y ? downs : ups).push(i); });
-    downs.forEach(function (i, k) { out[i] = downs.length - 1 - k; });
-    ups.forEach(function (i, k) { out[i] = k; });
-    if (finalLeft) { var mx = Math.max.apply(null, out.concat([0])); out = out.map(function (l) { return mx - l; }); }
+  function renderToggles() {
+    var host = $("tgls");
+    if (!MODELS.length) { host.closest(".ctl-trace").hidden = true; return; }
+    host.innerHTML = MODELS.map(function (m) {
+      return '<button type="button" class="tgl" role="switch" aria-checked="true" data-model="' + esc(m.id) + '" aria-label="' + esc(chNo(m) + " " + m.name) + ' trace on the display">' +
+        '<span class="tgl-nut"></span><span class="tgl-lever"></span><span class="tgl-label" aria-hidden="true">' + esc(m.name) + "</span></button>";
+    }).join("");
+    host.addEventListener("click", function (e) {
+      var t = e.target.closest(".tgl");
+      if (!t || !host.contains(t)) return;
+      var id = t.getAttribute("data-model");
+      state.vis[id] = !state.vis[id];
+      t.setAttribute("aria-checked", String(!!state.vis[id]));
+      doc.querySelectorAll('.chan[data-model]').forEach(function (c) { if (c.getAttribute("data-model") === id) c.classList.toggle("is-off", !state.vis[id]); });
+      drawCrt();
+      announceCursor(true);
+    });
+  }
+
+  // ------------------------------------------------------------------ CRT
+  var crt = { host: $("crt"), geom: null, raf: 0 };
+  function labelStep(pxPerDay) {
+    var steps = [1, 2, 5, 10, 15, 20, 30];
+    for (var i = 0; i < steps.length; i++) if (pxPerDay * steps[i] >= 28) return steps[i];
+    return 30;
+  }
+  function svgText(x, y, s, o) {
+    o = o || {};
+    return '<text x="' + (+x.toFixed(1)) + '" y="' + (+y.toFixed(1)) + '" font-size="' + (o.size || 12) + '"' +
+      (o.anchor ? ' text-anchor="' + o.anchor + '"' : "") + (o.cls ? ' class="' + o.cls + '"' : "") +
+      (o.weight ? ' font-weight="' + o.weight + '"' : "") + ">" + esc(s) + "</text>";
+  }
+  // model names on the displays: upper case, cut to fit with an ellipsis (the full name is in the report)
+  var MONO_EM = 0.616;   // Overpass Mono advance width in em: every glyph, every weight
+  function nameMax() {
+    var n = 3;
+    MODELS.forEach(function (m) { n = Math.max(n, String(m.name || m.id).length); });
+    return Math.min(9, n);
+  }
+  function legendName(m, max) {
+    var s = String(m.name || m.id).toUpperCase();
+    return s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
+  }
+  // a key for one channel: dash sample with its marker, the model name, and a value at the right edge
+  function keyEntry(m, x, xr, y, o) {
+    var p = [], cw = o.fs * MONO_EM, nm = legendName(m, o.max);
+    var nx = x + o.sl + o.gap;
+    p.push(keySample(m, x, y, o.sel ? 2.2 : 1.4, o.sl));
+    if (o.sel) p.push('<rect x="' + (nx - 3).toFixed(1) + '" y="' + (y - o.fs * 0.66).toFixed(1) + '" width="' + (nm.length * cw + 6).toFixed(1) + '" height="' + (o.fs * 1.3).toFixed(1) + '" fill="' + AMBER + '"/>');
+    p.push(svgText(nx, y + o.fs * 0.33, nm, { size: o.fs, cls: o.sel ? "inv" : null, weight: 600 }));
+    p.push(svgText(xr, y + o.fs * 0.33, o.value, { size: o.fs, anchor: "end", weight: o.sel ? 600 : 400 }));
+    return p.join("");
+  }
+  // The key under a plot, for narrow screens: entries run down the columns, and each column is as
+  // wide as its longest name plus a five-character value. Two columns when they fit the width, else
+  // one; names are cut only when even one column is too narrow.
+  function keyBelow(models, W, o) {
+    var cw = o.fs * MONO_EM;
+    function layout(cols) {
+      var rows = Math.ceil(models.length / cols), widths = [];
+      for (var c = 0; c < cols; c++) {
+        var nm = 3;
+        models.slice(c * rows, (c + 1) * rows).forEach(function (m) { nm = Math.max(nm, Math.min(9, String(m.name || m.id).length)); });
+        widths.push(o.sl + o.gap + nm * cw + 8 + 5 * cw);
+      }
+      return { cols: cols, rows: rows, widths: widths, sum: widths.reduce(function (a, b) { return a + b; }, 0) + (cols - 1) * 12 };
+    }
+    function fit(w) { return Math.max(3, Math.min(9, Math.floor((w - o.sl - o.gap - 8 - 5 * cw) / cw))); }
+    var L = models.length > 1 ? layout(2) : null;
+    L = L && L.sum <= W ? L : null;
+    if (L) L.max = 9;
+    else if (models.length > 5) {
+      // more than five rows would crush the plot: two even columns, names cut to fit
+      L = layout(2);
+      var half = (W - 12) / 2;
+      L.widths = [half, half];
+      L.max = fit(half);
+    } else {
+      L = layout(1);
+      L.widths[0] = Math.min(W, L.widths[0]);
+      L.max = fit(W);
+    }
+    L.x = L.cols === 1 ? [0] : [0, W - L.widths[1]];
+    L.h = models.length ? L.rows * o.rowH + 8 : 0;
+    return L;
+  }
+  function keyBelowSvg(L, models, x0, y0, o, valueOf) {
+    var outp = "";
+    models.forEach(function (m, j) {
+      var c = Math.floor(j / L.rows), r = j % L.rows, x = x0 + L.x[c];
+      outp += keyEntry(m, x, x + L.widths[c], y0 + r * o.rowH + o.rowH / 2, { fs: o.fs, sl: o.sl, gap: o.gap, max: L.max, sel: m.id === state.sel && !o.noSel, value: valueOf(m) });
+    });
+    return outp;
+  }
+  function drawCrt() {
+    var host = crt.host;
+    if (!host) return;
+    var W = Math.max(220, Math.round(host.clientWidth));
+    var H = Math.max(170, Math.round(host.clientHeight));
+    var small = W < 470;
+    var fs = 12.5, cw = fs * MONO_EM;
+    var logic = state.mode === "logic";
+    var vis = MODELS.filter(function (m) { return state.vis[m.id]; });
+    var nmax = nameMax();
+    // the key sits in a column at the right when the screen is wide enough, else under the plot.
+    // Logic mode names each band at its left edge instead.
+    var side = W >= 400, leg = null, lcol = 0, P;
+    if (logic) {
+      lcol = Math.min(nmax, Math.max(3, Math.floor(W * (side ? 0.24 : 0.3) / cw)));
+      P = { l: 14 + lcol * cw + 10, r: side ? 8 + 10 + 5 * cw + 10 + cw + 14 : 8 + 8 + cw + 12, t: 30, b: 30 };
+    } else if (side) {
+      P = { l: 40, r: 8 + 8 + 18 + 8 + nmax * cw + 10 + 5 * cw + 12, t: 30, b: 30 };
+    } else {
+      leg = keyBelow(vis, W - 20, { fs: fs, sl: 10, gap: 5, rowH: 17 });
+      P = { l: 30, r: 20, t: 30, b: 30 + leg.h };
+    }
+    var pw = W - P.l - P.r, ph = H - P.t - P.b;
+    var cw2 = N ? pw / N : pw;
+    function xAt(i) {
+      if (logic) return P.l + (i + 0.5) * cw2;
+      return N <= 1 ? P.l + pw / 2 : P.l + (pw * i) / (N - 1);
+    }
+    crt.geom = {
+      toIndex: function (x) {
+        if (!N) return 0;
+        var i = logic ? Math.floor((x - P.l) / cw2) : Math.round(((x - P.l) / pw) * (N - 1));
+        return Math.max(0, Math.min(N - 1, i));
+      }
+    };
+    var out = [];
+    var GRID = "rgba(255,176,0,.17)", GRID2 = "rgba(255,176,0,.09)";
+    var vi = viewIndex();
+
+    var head = logic ? (small ? "DAILY OUTCOME" : "DAILY OUTCOME, HIGH = PASS") : (small ? "CUM. PASS RATE %" : "CUMULATIVE PASS RATE, %");
+    out.push(svgText(14, 20, head, { size: fs }));
+    if (N) out.push(svgText(W - 16, 20, "D" + DAYS[0] + "-D" + DAYS[N - 1], { size: fs, anchor: "end", cls: "t2" }));
+
+    if (!A.hasData || !N) {
+      out.push(svgText(W / 2, H / 2, A.hasData ? "NO HISTORY YET" : "NO CHANNELS", { size: 15, anchor: "middle" }));
+      host.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' + out.join("") + "</svg>";
+      return;
+    }
+
+    // the cursor box, worked out first so no day label prints under it
+    var dvx = W - P.r + 8;
+    var cx = xAt(vi), lab = "D" + DAYS[vi], lw = lab.length * 7.6 + 10;
+    var lx = Math.max(P.l - 6, Math.min((side || logic ? dvx - 2 : W - 6) - lw, cx - lw / 2));
+    // day graticule and axis labels
+    var ppd = logic ? cw2 : (N > 1 ? pw / (N - 1) : pw);
+    var step = labelStep(ppd);
+    for (var i = 0; i < N; i++) {
+      var x = xAt(i), d = DAYS[i];
+      var isLab = i === 0 || i === N - 1 || d % step === 0;
+      if (isLab && i !== N - 1 && i !== 0) {
+        if (Math.abs(x - xAt(N - 1)) < 30 || Math.abs(x - xAt(0)) < 24) isLab = false;
+      }
+      out.push('<line x1="' + x.toFixed(1) + '" y1="' + (P.t - 4) + '" x2="' + x.toFixed(1) + '" y2="' + (H - P.b + (isLab ? 5 : 3)) + '" stroke="' + (isLab ? GRID : GRID2) + '" stroke-width="1"/>');
+      if (isLab && (x < lx - 9 || x > lx + lw + 9)) out.push(svgText(x, H - P.b + 18, String(d), { size: fs, anchor: "middle", cls: "t2" }));
+    }
+    // divider between the plot and the value column
+    if (side || logic) out.push('<line x1="' + dvx + '" y1="' + (P.t - 8) + '" x2="' + dvx + '" y2="' + (H - P.b + 4) + '" stroke="' + GRID + '" stroke-width="1"/>');
+
+    if (!vis.length) {
+      out.push(svgText(P.l + pw / 2, P.t + ph / 2, "ALL TRACES SWITCHED OFF", { size: 13.5, anchor: "middle" }));
+    }
+
+    if (logic && vis.length) {
+      var bandH = ph / vis.length;
+      var hs = Math.max(1, cw2 / 2 - Math.min(2, cw2 * 0.12));
+      vis.forEach(function (m, j) {
+        var top = P.t + j * bandH;
+        var hi = top + Math.max(4, bandH * 0.22), lo = top + bandH - Math.max(5, bandH * 0.24);
+        if (lo - hi < 6) lo = hi + 6;
+        var mid = (hi + lo) / 2;
+        var sel = m.id === state.sel;
+        if (j > 0) out.push('<line x1="' + P.l + '" y1="' + top.toFixed(1) + '" x2="' + (P.l + pw) + '" y2="' + top.toFixed(1) + '" stroke="' + GRID2 + '" stroke-width="1"/>');
+        var outs = (A.series[m.id] || {}).outcomesAligned || [];
+        var path = "", prev = null;
+        for (var i = 0; i < N; i++) {
+          var o = outs[i];
+          if (o == null) { prev = null; continue; }
+          var y = o === 1 ? hi : lo, x1 = xAt(i) - cw2 / 2, x2 = xAt(i) + cw2 / 2;
+          if (prev == null) path += "M" + (x1 + (cw2 / 2 - hs)).toFixed(1) + " " + y.toFixed(1);
+          else if (prev !== o) path += "V" + y.toFixed(1);
+          var nextNull = i === N - 1 || outs[i + 1] == null;
+          path += "H" + (nextNull ? x2 - (cw2 / 2 - hs) : x2).toFixed(1);
+          prev = o;
+        }
+        if (path) out.push('<path d="' + path + '" fill="none" stroke="' + AMBER + '" stroke-width="' + (sel ? 2.6 : 1.6) + '" stroke-linejoin="miter"/>');
+        // the band's model name at its left edge, boxed when that channel is selected
+        var nm = legendName(m, lcol), nx = P.l - 10;
+        if (sel) out.push('<rect x="' + (nx - nm.length * cw - 3).toFixed(1) + '" y="' + (mid - 8.5).toFixed(1) + '" width="' + (nm.length * cw + 6).toFixed(1) + '" height="17" fill="' + AMBER + '"/>');
+        out.push(svgText(nx, mid + 4.5, nm, { size: fs, anchor: "end", cls: sel ? "inv" : null, weight: 600 }));
+        var rv = A.rateAt(m.id, vi), oc = A.outcomeAt(m.id, vi);
+        if (side) out.push(svgText(dvx + 10, mid + 4, rv == null ? "--" : A.pct(rv), { size: fs, weight: sel ? 600 : 400 }));
+        out.push(svgText(W - (side ? 14 : 12), mid + 4, oc === 1 ? "P" : oc === 0 ? "F" : "-", { size: fs, anchor: "end", cls: "t2" }));
+      });
+    } else if (vis.length) {
+      var top = P.t + 4, bot = H - P.b - 4;
+      var yAt = function (v) { return bot - (v / 100) * (bot - top); };
+      [0, 25, 50, 75, 100].forEach(function (v) {
+        var y = yAt(v);
+        out.push('<line x1="' + P.l + '" y1="' + y.toFixed(1) + '" x2="' + (P.l + pw) + '" y2="' + y.toFixed(1) + '" stroke="' + (v % 50 === 0 ? GRID : GRID2) + '" stroke-width="1"/>');
+        if (v % 50 === 0) out.push(svgText(P.l - 7, y + 4, String(v), { size: fs, anchor: "end", cls: "t2" }));
+      });
+      var markEvery = Math.max(1, Math.ceil(20 / Math.max(1, ppd)));
+      var traces = vis.map(function (m) {
+        var S = A.series[m.id] || {};
+        var rates = S.ratesAligned || [], outs = S.outcomesAligned || [];
+        var p = pat(m.index), off = m.index % markEvery, dd = "", marks = "";
+        for (var i = 0; i < N; i++) {
+          var ok = outs[i] != null && rates[i] != null;
+          if (!ok) continue;
+          var prevOk = i > 0 && outs[i - 1] != null && rates[i - 1] != null;
+          var nextOk = i < N - 1 && outs[i + 1] != null && rates[i + 1] != null;
+          var x = xAt(i), y = yAt(rates[i]);
+          dd += (prevOk ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+          if ((i - off) % markEvery === 0 || i === N - 1 || (!prevOk && !nextOk)) marks += marker(p.marker, x, y, 6, AMBER, CRT_BG, 1.3);
+        }
+        var sel = m.id === state.sel;
+        return { sel: sel, m: m, g: '<path d="' + dd + '" fill="none" stroke="' + AMBER + '" stroke-width="' + (sel ? 2.6 : 1.4) + '" stroke-linejoin="round"' + (p.dash ? ' stroke-dasharray="' + p.dash + '"' : "") + "/>" + marks };
+      });
+      traces.forEach(function (t) { if (!t.sel) out.push(t.g); });
+      traces.forEach(function (t) { if (t.sel) out.push(t.g); });
+      // key: dash sample, model name, rate at the cursor
+      if (side) {
+        var rowH = Math.min(20, (H - P.t - 10) / Math.max(1, vis.length));
+        vis.forEach(function (m, j) {
+          var rv = A.rateAt(m.id, vi);
+          out.push(keyEntry(m, dvx + 8, W - 12, P.t + 4 + j * rowH + rowH / 2, { fs: fs, sl: 18, gap: 8, max: nmax, sel: m.id === state.sel, value: rv == null ? "--" : A.pct(rv) }));
+        });
+      } else {
+        out.push(keyBelowSvg(leg, vis, 10, H - leg.h + 4, { fs: fs, sl: 10, gap: 5, rowH: 17 }, function (m) { var rv = A.rateAt(m.id, vi); return rv == null ? "--" : A.pct(rv); }));
+      }
+    }
+
+    // cursor
+    out.push('<line x1="' + cx.toFixed(1) + '" y1="' + (P.t - 6) + '" x2="' + cx.toFixed(1) + '" y2="' + (H - P.b + 2) + '" stroke="' + AMBER + '" stroke-width="1" stroke-dasharray="3 3" opacity=".75"/>');
+    out.push('<rect x="' + lx.toFixed(1) + '" y="' + (H - P.b + 5) + '" width="' + lw.toFixed(1) + '" height="17" fill="' + AMBER + '"/>');
+    out.push(svgText(lx + lw / 2, H - P.b + 18, lab, { size: fs, anchor: "middle", cls: "inv", weight: 600 }));
+
+    host.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" xmlns="http://www.w3.org/2000/svg">' + out.join("") + "</svg>";
+  }
+  function scheduleCrt() {
+    if (crt.raf) return;
+    crt.raf = requestAnimationFrame(function () { crt.raf = 0; drawCrt(); });
+  }
+  function renderCrtKey() {
+    $("crt-key").textContent = state.mode === "logic"
+      ? "High = pass / Low = fail / Gap = void"
+      : "Gap = void, not counted";
+  }
+
+  var liveTimer = 0;
+  function cursorSummary() {
+    var i = state.cursor, d = DAYS[i];
+    var bits = MODELS.filter(function (m) { return state.vis[m.id]; }).map(function (m) {
+      var rv = A.rateAt(m.id, i);
+      return m.name + " " + (rv == null ? "no rate yet" : A.pct(rv)) + " (" + outcomeWord(A.outcomeAt(m.id, i)) + ")";
+    });
+    return "Day " + d + (A.runDate(d) ? ", " + A.runDate(d) : "") + ". Cumulative pass rate: " + (bits.length ? bits.join("; ") : "all traces off") + ".";
+  }
+  function announceCursor(now) {
+    if (!N) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(function () { $("crt-live").textContent = cursorSummary(); }, now ? 0 : 450);
+  }
+  function renderCursorText() {
+    var el = $("crt-ev");
+    if (!N) { el.textContent = "No history yet. The cursor works once there is a logged day."; return; }
+    var d = DAYS[state.cursor];
+    var path = A.evidencePath(d), url = A.evidenceUrl(d);
+    var ev = path ? (url ? '<a href="' + esc(url) + '" rel="noopener">' + esc(path) + "</a>" : '<span class="mono">' + esc(path) + "</span>") : "";
+    el.innerHTML = "Evidence d" + esc(d) + (ev ? ": " + ev : "");
+  }
+  function setCursor(i, silent) {
+    if (!N) return;
+    i = Math.max(0, Math.min(N - 1, i));
+    state.cursor = i;
+    state.preview = null;
+    var sl = $("day");
+    sl.value = String(DAYS[i]);
+    sl.setAttribute("aria-valuetext", "Day " + DAYS[i] + (A.runDate(DAYS[i]) ? ", " + A.runDate(DAYS[i]) : "") + (i === N - 1 ? ", today" : ""));
+    setSeg($("day-seg"), "d" + pad(DAYS[i], 2), 20, "");
+    renderCursorText();
+    drawCrt();
+    safe(updateMeters, "meters");
+    if (!silent) announceCursor(false);
+  }
+  function previewAt(i) {
+    if (state.preview === i || (state.preview == null && i === state.cursor)) return;
+    state.preview = i === state.cursor ? null : i;
+    scheduleCrt();
+  }
+  // fader scale: a label every 1, 2, 5 or 10 days, whichever keeps labels about 24px apart
+  function renderTicks() {
+    var ticks = $("day-ticks");
+    if (!ticks || !N) return;
+    var w = Math.max(60, ticks.clientWidth - 22);
+    var per = N > 1 ? w / (N - 1) : w;
+    var labStep = [1, 2, 5, 10, 20].filter(function (s) { return per * s >= 24; })[0] || 30;
+    var html = "";
+    for (var i = 0; i < N; i++) {
+      var f = N > 1 ? i / (N - 1) : 0.5, d = DAYS[i];
+      var lab = i === 0 || i === N - 1 || (d % labStep === 0 && Math.abs(i - (N - 1)) * per >= 22 && i * per >= 22);
+      if (per < 4 && !lab) continue;
+      html += '<i style="--f:' + f.toFixed(4) + '"' + (lab ? ' class="maj"' : "") + "></i>";
+      if (lab) html += '<b style="--f:' + f.toFixed(4) + '">' + esc(d) + "</b>";
+    }
+    ticks.innerHTML = html;
+  }
+  function initCrt() {
+    var sl = $("day");
+    var ticks = $("day-ticks");
+    renderCrtKey();
+    if (N) {
+      // with one logged day the range is one day either side, so the thumb sits centred over the
+      // only tick and the cursor (the fader is disabled then)
+      sl.min = String(N < 2 ? DAYS[0] - 1 : DAYS[0]);
+      sl.max = String(N < 2 ? DAYS[0] + 1 : DAYS[N - 1]);
+      sl.value = String(DAYS[N - 1]);
+      sl.disabled = N < 2;
+      renderTicks();
+      if (window.ResizeObserver) {
+        var lastFw = 0;
+        new ResizeObserver(function () { var w = ticks.clientWidth; if (Math.abs(w - lastFw) > 4) { lastFw = w; renderTicks(); } }).observe(ticks);
+      }
+    } else {
+      sl.disabled = true;
+      $("day-today").disabled = true;
+      setSeg($("day-seg"), "d--", 20, "");
+      renderCursorText();
+    }
+    sl.addEventListener("input", function () { setCursor(Number(sl.value) - DAYS[0]); });
+    $("day-today").addEventListener("click", function () { setCursor(N - 1); });
+    doc.querySelectorAll('input[name="crt-mode"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        if (!r.checked) return;
+        state.mode = r.value === "logic" ? "logic" : "rate";
+        renderCrtKey();
+        drawCrt();
+      });
+    });
+    var host = crt.host, dragging = false;
+    function idxFor(e) {
+      if (!crt.geom || N < 1) return null;
+      var rect = host.getBoundingClientRect();
+      return crt.geom.toIndex(e.clientX - rect.left);
+    }
+    host.addEventListener("pointerdown", function (e) {
+      var i = idxFor(e);
+      if (i == null || N < 2) return;
+      dragging = true;
+      setCursor(i);
+    });
+    host.addEventListener("pointermove", function (e) {
+      var i = idxFor(e);
+      if (i == null || N < 2) return;
+      if (dragging) { if (i !== state.cursor) setCursor(i); }
+      else if (e.pointerType === "mouse") previewAt(i);
+    });
+    function end() { dragging = false; }
+    host.addEventListener("pointerup", end);
+    host.addEventListener("pointercancel", end);
+    host.addEventListener("pointerleave", function () {
+      dragging = false;
+      if (state.preview != null) { state.preview = null; scheduleCrt(); }
+    });
+    if (window.ResizeObserver) new ResizeObserver(scheduleCrt).observe(host);
+    else window.addEventListener("resize", scheduleCrt);
+
+    // the same numbers as a table, for screen readers
+    var t = $("crt-table");
+    if (N && MODELS.length) {
+      var head = "<caption>Cumulative pass rate by day and channel. Void or no-run days are not attempts.</caption><thead><tr><th scope=\"col\">Day</th>" +
+        MODELS.map(function (m) { return '<th scope="col">' + chNo(m) + " " + esc(m.name) + "</th>"; }).join("") + "</tr></thead>";
+      var body = DAYS.map(function (d, i) {
+        return '<tr><th scope="row">Day ' + esc(d) + (A.runDate(d) ? ", " + esc(A.runDate(d)) : "") + "</th>" +
+          MODELS.map(function (m) {
+            var rv = A.rateAt(m.id, i);
+            return "<td>" + (rv == null ? "no rate" : esc(A.pct(rv))) + ", " + outcomeWord(A.outcomeAt(m.id, i)) + "</td>";
+          }).join("") + "</tr>";
+      }).join("");
+      t.innerHTML = head + "<tbody>" + body + "</tbody>";
+    }
+    if (N) setCursor(N - 1, true);
+    else drawCrt();
+  }
+
+  // ------------------------------------------------------------------ calibration report
+  function toolsHtml() {
+    var tools = (A.task.tools || []).slice();
+    var items = tools.map(function (x) { return "<li>" + esc(x) + "</li>"; });
+    if (tools.indexOf("submit_answer") < 0) items.push('<li>submit_answer <span class="end">(ends the run)</span></li>');
+    return '<ul class="tools">' + items.join("") + "</ul>";
+  }
+  // right-aligned answers line up on the decimal point: missing decimals are padded with hidden zeros
+  // (not past maxLen characters, so the padding never pushes a long number out of its column)
+  function decAligned(text, maxDec, maxLen) {
+    if (!/^-?\d+(\.\d+)?$/.test(text)) return esc(text);
+    var dot = text.indexOf("."), dec = dot < 0 ? 0 : text.length - dot - 1;
+    var n = maxDec - dec;
+    if (n <= 0 || (maxLen && text.length + n + (dot < 0 ? 1 : 0) > maxLen)) return esc(text);
+    return esc(text) + '<span class="pad" aria-hidden="true">' + (dot < 0 ? "." : "") + rep("0", n) + "</span>";
+  }
+  function maxDecimals(list) {
+    var m = 0;
+    list.forEach(function (r) {
+      if (r.answer == null) return;
+      var t = r.answerText, dot = t.indexOf(".");
+      if (dot >= 0) m = Math.max(m, t.length - dot - 1);
+    });
+    return m;
+  }
+  function renderReport() {
+    $("report-title").textContent = A.task.title;
+    $("rp-no").textContent = pad(A.day, 3);
+    $("rp-date").textContent = A.date || "n/a";
+    $("rp-cat").textContent = A.category || "n/a";
+    $("rp-status").textContent = A.sample ? "Practice run, not for record" : "Live run";
+    $("rp-prompt").textContent = A.task.prompt || "No prompt was recorded for today.";
+    $("rp-tools").innerHTML = toolsHtml();
+    $("rp-gt").innerHTML = A.GT == null ? "Not available today, so no answer can be scored." : esc(A.fmtAnswer(A.GT)) + " " + esc(A.UNIT);
+    $("rp-source").textContent = A.task.source || "n/a";
+    $("rp-slot-label").textContent = A.SLOT_LABEL;
+    $("rp-slot").innerHTML = A.SLOT == null ? "Not recorded" :
+      esc(A.SLOT) + (A.task.slotUrl ? ' <a href="' + esc(A.task.slotUrl) + '" rel="noopener">explorer</a>' : "");
+    $("rp-band").textContent = "Pass if the answer is at most " + A.THR + "% (" + A.thrBps + " bps) below the ground truth. " +
+      "An answer above the ground truth fails, because no frozen route offered it. Both limits allow a rounding margin of 1e-9 percent.";
+    $("rp-verify").textContent = A.task.verify || "No verification note today.";
+    $("rp-ans-h").textContent = A.UNIT ? "Answer, " + A.UNIT : "Answer";
+
+    var rows = $("rp-rows");
+    var list = byChannel(A.results || []);
+    var md = maxDecimals(list);
+    if (!list.length) {
+      rows.innerHTML = '<tr role="row"><td role="cell" colspan="7">No results recorded.</td></tr>';
+    } else {
+      rows.innerHTML = list.map(function (r) {
+        var m = modelOf(r.model);
+        var na = r.missing;
+        var ds = deltaShown(r);
+        var vd = r.status === "pass" ? "Pass" : r.status === "void" ? "Void" : "Fail";
+        return '<tr role="row" data-model="' + esc(r.model) + '">' +
+          '<td role="cell" class="td-ch"><span class="ch-cell">' + chNo(m) + "</span>" +
+            '<button type="button" class="row-btn" data-model="' + esc(r.model) + '" aria-controls="tapes" aria-label="' + esc(r.name) + ', print trace">' + esc(r.name) + "</button>" +
+            (r.pass ? "" : '<span class="rp-note">' + esc(noteOf(r)) + "</span>") + "</td>" +
+          '<td role="cell" class="td-vd"><span class="vd vd-' + esc(r.status) + '">' + vd.toUpperCase() + "</span>" + (isExact(r) ? '<span class="exact">exact</span>' : "") + "</td>" +
+          '<td role="cell" class="num td-ans">' + decAligned(answerShown(r), md) + (r.answer != null && A.UNIT ? '<span class="unit-m"> ' + esc(A.UNIT) + "</span>" : "") + "</td>" +
+          '<td role="cell" class="num td-dl">' + esc(ds.pct) + (ds.none ? "" : '<span class="bps">' + esc(ds.bps) + "</span>") + "</td>" +
+          '<td role="cell" class="num td-st"><span class="ml" aria-hidden="true">Calls</span>' + (na ? "n/a" : r.steps + "/" + A.maxSteps) + "</td>" +
+          '<td role="cell" class="num td-lt"><span class="ml" aria-hidden="true">Latency</span>' + (na ? "n/a" : esc(A.fmtSeconds(r.latency))) + "</td>" +
+          '<td role="cell" class="num td-co"><span class="ml" aria-hidden="true">Cost</span>' + (na ? "n/a" : esc(A.usd(r.cost))) + "</td>" +
+          "</tr>";
+      }).join("");
+    }
+    rows.addEventListener("click", function (e) {
+      var tr = e.target.closest("tr[data-model]");
+      if (!tr) return;
+      if (e.target.closest("a")) return;
+      var viaButton = !!e.target.closest(".row-btn");
+      selectChannel(tr.getAttribute("data-model"), { feed: true, scroll: true, focus: viaButton && e.detail === 0, hash: true });
+    });
+
+    var fr = faultTarget(), box = $("rp-fotd");
+    if (fr) {
+      var fm = modelOf(fr.model);
+      var text = noteOf(fr);
+      var pe = providerErrorAfterLimit(fr.model);
+      var extra = pe ? " Its last call returned a provider error" + (pe.code ? " (" + pe.code + ")" : "") + " after the " + A.maxSteps + "-call limit, so it counts as no answer, which is a fail, not a void." : "";
+      box.innerHTML = '<span class="fotd-label">Today\'s fault</span>' +
+        '<p class="fotd-text"><b>' + chNo(fm) + " " + esc(fr.name) + ".</b> " + esc(text) + esc(extra) + "</p>" +
+        '<button type="button" class="key key-sm" data-model="' + esc(fr.model) + '" aria-label="Print trace, ' + esc(fr.name) + '">Print trace</button>';
+      box.hidden = false;
+      box.querySelector("button").addEventListener("click", function (e) {
+        selectChannel(fr.model, { feed: true, scroll: true, focus: e.detail === 0, hash: true });
+      });
+    }
+
+    var foot = [];
+    var p = A.evidencePath(A.day);
+    if (p) foot.push("<span>Evidence: " + (A.todayEvidenceUrl ? '<a class="mono" href="' + esc(A.todayEvidenceUrl) + '" rel="noopener">' + esc(p) + "</a>" : '<span class="mono">' + esc(p) + "</span>") + "</span>");
+    if (A.methodologyUrl) foot.push('<span>Rules: <a href="' + esc(A.methodologyUrl) + '" rel="noopener">METHODOLOGY.md</a></span>');
+    foot.push("<span>Cost is the provider charge in USD. Free tiers bill $0.</span>");
+    $("rp-foot").innerHTML = foot.join("");
+  }
+
+  // ------------------------------------------------------------------ folds (narrow screens)
+  // Under 760px long secondary blocks close behind disclosure buttons: manual subsections, older
+  // fault-log entries, the middle of a long condensed trace, and the share card. The CSS hides a fold
+  // body only while <html> has .folds-on (set here) and the viewport is under 760px, so wide screens,
+  // and pages without JavaScript, show everything and never show the buttons.
+  function foldButton(label, controls, cls) {
+    return '<button type="button" class="fold-btn' + (cls ? " " + cls : "") + '" aria-expanded="false" aria-controls="' + esc(controls) + '">' +
+      '<span class="fold-lab">' + esc(label) + '</span><span class="fold-ind" aria-hidden="true"></span></button>';
+  }
+  function toggleFold(btn, box) {
+    if (!btn || !box) return;
+    var open = btn.getAttribute("aria-expanded") !== "true";
+    btn.setAttribute("aria-expanded", String(open));
+    box.classList.toggle("is-open", open);
+  }
+  // static folds in index.html: <div class="fold" data-fold> with a .fold-h heading and a .fold-body
+  function initFolds() {
+    var n = 0;
+    doc.querySelectorAll(".fold[data-fold]").forEach(function (f) {
+      var hd = f.querySelector(".fold-h"), body = f.querySelector(".fold-body");
+      if (!hd || !body || hd.querySelector(".fold-btn")) return;
+      if (!body.id) body.id = "fold-" + (++n);
+      var label = hd.textContent.replace(/\s+/g, " ").trim();
+      hd.innerHTML = '<span class="fold-t">' + esc(label) + "</span>" + foldButton(label, body.id);
+      hd.querySelector(".fold-btn").addEventListener("click", function (e) { toggleFold(e.currentTarget, f); });
+    });
+    doc.documentElement.classList.add("folds-on");
+  }
+
+  // ------------------------------------------------------------------ trace printer
+  var TAPE_FOLD = 6;   // a condensed trace longer than this folds its middle lines on narrow screens
+  var TYPE_LABEL ={ think: "THINK", tool: "TOOL", result: "RESULT", error: "ERROR", answer: "ANSWER" };
+  var CONDENSED = { tool: 1, error: 1, answer: 1, other: 1 };
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // the cut-bar tear: fine 2-3 unit serration, uneven depth, a slight lean
+  function tearSvg(seed) {
+    var r = rng(seed * 7919 + 13), pts = [], x = 400;
+    pts.push("M0 0H400V" + (1.5 + r() * 2).toFixed(2));
+    while (x > 0) {
+      var w = 2 + r() * 1.4;
+      var deep = 2.4 + r() * 3.6 + (r() < 0.08 ? 1.2 : 0);
+      x -= w;
+      pts.push("L" + Math.max(0, x + w * 0.62).toFixed(2) + " " + deep.toFixed(2) + "L" + Math.max(0, x).toFixed(2) + " " + (1 + r() * 1.6).toFixed(2));
+    }
+    pts.push("V0Z");
+    return '<svg class="tear" viewBox="0 0 400 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="' + pts.join("") + '"/></svg>';
+  }
+  function tapeHtml(m) {
+    var r = RES[m.id];
+    var steps = TRACES[m.id] || [];
+    var full = state.full;
+    var h = '<div class="tp-head"><p class="tp-brand">ARC-6060 TRACE</p>' +
+      '<p class="tp-ch">' + chNo(m) + " " + esc(m.name) + "</p>" +
+      '<p class="tp-meta">' + esc(m.modelId || m.id) + "</p>" +
+      '<p class="tp-meta">DAY ' + esc(A.day) + "/" + esc(A.totalDays) + (A.date ? " " + esc(A.date) : "") + (A.sample ? " PRACTICE" : "") + "</p></div>";
+    h += '<dl class="tp-kv"><dt>TASK</dt><dd>' + esc(A.task.title) + "</dd><dt>GT</dt><dd>" + esc(A.gtText) + "</dd></dl>";
+    if (steps.length) {
+      var rows = [];
+      steps.forEach(function (s, i) {
+        if (!full && !CONDENSED[s.type]) return;
+        var lab = TYPE_LABEL[s.type] || String(s.t || "STEP").toUpperCase().slice(0, 6);
+        rows.push({ cls: "ln ln-" + esc(s.type), html: '<span class="ln-no">' + pad(i + 1, 3) + '</span><span class="ln-t">' + esc(lab) + '</span><span class="ln-x">' + esc(s.x) + "</span>" });
+      });
+      var kept = rows.length;
+      // under 760px a long condensed trace prints its first two and last two lines; the middle folds
+      var fold = !full && kept > TAPE_FOLD, lid = "lines-" + sid(m.id);
+      var lines = rows.map(function (r, i) {
+        var li = '<li class="' + r.cls + (fold && i >= 2 && i < kept - 2 ? " ln-fold" : "") + '">' + r.html + "</li>";
+        return fold && i === 2 ? '<li class="ln-more">' + foldButton(plural(kept - 4, "more line", "more lines"), lid, "fold-line") + "</li>" + li : li;
+      }).join("");
+      h += '<p class="tp-mode">' + (full || kept === steps.length
+        ? "FULL TRACE, " + plural(steps.length, "LINE", "LINES")
+        : "CONDENSED: TOOL CALLS, ERRORS, ANSWER. " + kept + " OF " + steps.length + " LINES") + "</p>";
+      h += kept ? '<ol class="tp-lines" id="' + lid + '">' + lines + "</ol>" : '<p class="tp-empty">NO TOOL CALLS. PRINT THE FULL TRACE FOR THE REST.</p>';
+    } else {
+      h += '<p class="tp-empty">NO TRACE RECORDED FOR THIS CHANNEL.</p>';
+    }
+    if (r) {
+      var ds = deltaShown(r), pe = providerErrorAfterLimit(m.id);
+      // a no-break space ties each label to its value, so a line never ends on a bare label
+      h += '<div class="tp-foot">' +
+        '<p class="tp-verdict">VERDICT&nbsp;' + esc(r.verdict.toUpperCase()) + (isExact(r) ? " (EXACT)" : "") + "</p>" +
+        "<p>ANSWER&nbsp;" + esc(answerShown(r)) + (r.answer != null && A.UNIT ? " " + esc(A.UNIT) : "") + "</p>" +
+        "<p>DELTA&nbsp;" + esc(ds.pct) + (ds.none ? "" : " / " + esc(ds.bps)) + "</p>" +
+        "<p>CALLS&nbsp;" + (r.missing ? "n/a" : r.steps + "/" + A.maxSteps) + "&nbsp; LATENCY&nbsp;" + (r.missing ? "n/a" : esc(A.fmtSeconds(r.latency))) + "&nbsp; COST&nbsp;" + (r.missing ? "n/a" : esc(A.usd(r.cost))) + "</p>" +
+        "<p>" + esc(noteOf(r)) + "</p>" +
+        (pe ? '<p class="tp-warn">PROVIDER ERROR ' + esc(pe.code) + (pe.code ? " " : "") + "AFTER THE TOOL-CALL LIMIT. SCORED AS NO ANSWER (FAIL), NOT VOID.</p>" : "") +
+        "</div>";
+    }
+    h += '<p class="tp-end">END OF TRACE / ' + plural(steps.length, "LINE", "LINES") + "</p>";
+    return h;
+  }
+  function printTapes() {
+    MODELS.forEach(function (m) {
+      var el = $("trace-" + sid(m.id)), paper = el && el.querySelector(".tape-paper");
+      if (!paper) return;
+      paper.classList.remove("is-open");
+      paper.innerHTML = tapeHtml(m);
+    });
+  }
+  function renderPrinter() {
+    var tapes = $("tapes");
+    if (!MODELS.length) {
+      tapes.innerHTML = '<div class="tape"><div class="tape-paper"><p class="tp-empty">NO CHANNELS.</p></div>' + tearSvg(1) + "</div>";
+      $("pr-full").disabled = true;
+      return;
+    }
+    tapes.innerHTML = MODELS.map(function (m) {
+      return '<div class="tape" role="tabpanel" id="trace-' + sid(m.id) + '" data-model="' + esc(m.id) + '" aria-labelledby="tab-' + sid(m.id) + '" tabindex="0" hidden>' +
+        '<div class="tape-paper">' + tapeHtml(m) + "</div>" + tearSvg(m.index + 1) + "</div>";
+    }).join("");
+    var key = $("pr-full");
+    key.addEventListener("click", function () {
+      state.full = !state.full;
+      key.setAttribute("aria-pressed", String(state.full));
+      printTapes();
+      feed(visibleTape());
+    });
+    tapes.addEventListener("click", function (e) {
+      var fb = e.target.closest(".fold-btn");
+      if (fb) toggleFold(fb, fb.closest(".tape-paper"));
+    });
+  }
+  function visibleTape() {
+    var shown = null;
+    doc.querySelectorAll('#tapes [role="tabpanel"]').forEach(function (p) { if (!p.hidden) shown = p; });
+    return shown;
+  }
+  var feedTimer = 0;
+  function feed(panel) {
+    var lampEl = $("feed-lamp");
+    lampEl.classList.add("on");
+    clearTimeout(feedTimer);
+    feedTimer = setTimeout(function () { lampEl.classList.remove("on"); }, 700);
+    if (panel && !reduced()) {
+      panel.classList.remove("feeding");
+      void panel.offsetWidth;
+      panel.classList.add("feeding");
+    }
+  }
+
+  function selectChannel(id, o) {
+    o = o || {};
+    if (!modelOf(id)) return;
+    var changed = state.sel !== id;
+    state.sel = id;
+    doc.querySelectorAll('#channels [role="tab"]').forEach(function (t) {
+      var on = t.getAttribute("data-model") === id;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    doc.querySelectorAll("#rp-rows tr[data-model]").forEach(function (tr) { tr.classList.toggle("is-sel", tr.getAttribute("data-model") === id); });
+    var panel = null;
+    doc.querySelectorAll('#tapes [role="tabpanel"]').forEach(function (p) {
+      var on = p.getAttribute("data-model") === id;
+      p.hidden = !on;
+      if (on) panel = p;
+    });
+    var m = modelOf(id);
+    setSeg($("pr-ch"), "CH" + (m.index + 1), 18, "");
+    if (panel && changed && o.feed) feed(panel);
+    drawCrt();
+    if (o.hash && history.replaceState) history.replaceState(null, "", "#trace-" + sid(id));
+    if (o.scroll && panel) {
+      var rect = panel.getBoundingClientRect();
+      var visible = rect.bottom > 80 && rect.top < window.innerHeight - 80;
+      if (!visible) $("traces").scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
+    }
+    if (o.focus && panel) panel.focus({ preventScroll: !!o.scroll });
+  }
+
+  // ------------------------------------------------------------------ meter bank and standings
+  function needleAngle(rate) { return rate == null ? -54 : -50 + Math.max(0, Math.min(100, rate)); }
+  function meterSvg(m, rate) {
+    var cx = 100, cy = 118, R = 78;
+    function pt(r, deg) { var t = (deg * Math.PI) / 180; return [cx + r * Math.sin(t), cy - r * Math.cos(t)]; }
+    var o = [];
+    o.push('<rect x="0" y="0" width="200" height="134" rx="7" fill="#3e3832"/>');
+    o.push('<rect x="6" y="5" width="188" height="124" rx="4" fill="#1d1a17"/>');
+    o.push('<rect x="10" y="9" width="180" height="96" rx="2" fill="#f1ead9"/>');
+    var m1 = pt(R - 7, -50), m2 = pt(R - 7, 50);
+    o.push('<path d="M' + m1[0].toFixed(1) + " " + m1[1].toFixed(1) + " A" + (R - 7) + " " + (R - 7) + " 0 0 1 " + m2[0].toFixed(1) + " " + m2[1].toFixed(1) + '" fill="none" stroke="#cfc7b6" stroke-width="4"/>');
+    var a1 = pt(R, -50), a2 = pt(R, 50);
+    o.push('<path d="M' + a1[0].toFixed(1) + " " + a1[1].toFixed(1) + " A" + R + " " + R + " 0 0 1 " + a2[0].toFixed(1) + " " + a2[1].toFixed(1) + '" fill="none" stroke="#2b2723" stroke-width="1.2"/>');
+    for (var v = 0; v <= 100; v += 5) {
+      var maj = v % 25 === 0, mid = v % 10 === 0;
+      var p1 = pt(R, -50 + v), p2 = pt(R + (maj ? 11 : mid ? 7 : 4), -50 + v);
+      o.push('<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="#2b2723" stroke-width="' + (maj ? 1.7 : 1) + '"/>');
+      if (maj) {
+        // dial printing at 18 to 19 units: 11px or more on the 124px desktop meter
+        var pl = pt(R + 21, -50 + v);
+        o.push('<text x="' + pl[0].toFixed(1) + '" y="' + (pl[1] + 6).toFixed(1) + '" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="600" font-size="18" fill="#2b2723">' + v + "</text>");
+      }
+    }
+    o.push('<text x="15" y="98" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="600" font-size="18" letter-spacing=".8" fill="#554e44">PASS %</text>');
+    o.push('<text x="184" y="98" text-anchor="end" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="19" letter-spacing="1" fill="#2b2723">' + chNo(m) + "</text>");
+    o.push('<g class="needle" style="--a:' + needleAngle(rate).toFixed(2) + 'deg"><line x1="100" y1="118" x2="100" y2="30" stroke="#1d1a17" stroke-width="1.7" stroke-linecap="round"/></g>');
+    o.push('<rect x="10" y="102" width="180" height="24" fill="#2b2723"/>');
+    o.push('<circle cx="100" cy="116" r="6" fill="#bcb7aa" stroke="#141210"/><path d="M95.5 116h9" stroke="#3e3832" stroke-width="1.6"/>');
+    return '<svg viewBox="0 0 200 134" aria-hidden="true" focusable="false">' + o.join("") + "</svg>";
+  }
+  // tied rows share one rank number (1, 2, =2, 4)
+  function sharedRanks(list) {
+    var out = [], prev = null, prevRank = 0;
+    list.forEach(function (s) {
+      var same = prev && s.tied && prev.tied && s.attempts === prev.attempts &&
+        ((s.rate == null && prev.rate == null) || (s.rate != null && prev.rate != null && Math.abs(s.rate - prev.rate) < 1e-9));
+      var rk = same ? prevRank : s.rank;
+      out.push(rk);
+      prev = s;
+      prevRank = rk;
+    });
     return out;
   }
-  function packets(parent, d, cls, dur, count, delay) {
-    if (RM) {
-      // reduced motion: one static dot sitting on the trace
-      var m = /M([\d.]+) ([\d.]+) H([\d.]+)/.exec(d);
-      if (m) svg("circle", { cx: (+m[1] + +m[3]) / 2, cy: m[2], r: 2.6, class: cls }, parent);
-      return;
+  var RANK = {};
+  // ARC.noisePts is the 95% band for two models with N_HIST counted runs each; voids leave a model
+  // fewer runs and a wider band. One wording for the standings note and 4.5 Known limits.
+  function noiseText() {
+    // The band can pass 100 points (139 with one run), and no gap between two rates can exceed 100.
+    if (A.noisePts >= 100) return "With " + plural(N, "run", "runs") + " each, no gap between two models can be told apart from sampling noise yet (95% level).";
+    return "With " + plural(N, "run", "runs") + " each, a gap under " + A.noisePts + " points between two models can be sampling noise (95% level). " +
+      "Models with fewer counted runs, because of voids, have a wider band.";
+  }
+  function meterCaption(m) {
+    var i = state.cursor, today = !N || i === N - 1;
+    var rate = N ? A.rateAt(m.id, i) : null;
+    var s = STAND[m.id];
+    var num = rate == null ? "n/a" : A.pct(rate);
+    var sub;
+    if (today && s) sub = s.attempts ? s.passes + "/" + s.attempts + ", rank " + (RANK[m.id] || s.rank) : "no attempts yet";
+    else sub = N ? "day " + DAYS[i] : "no history";
+    return { num: num, sub: sub, rate: rate };
+  }
+  function renderStandings() {
+    var meters = $("meters");
+    var list = A.standings || [];
+    var ranks = sharedRanks(list);
+    list.forEach(function (s, i) { RANK[s.model] = (s.tied ? "=" : "") + ranks[i]; });
+    if (!MODELS.length) {
+      meters.innerHTML = '<p class="meter-num">No channels.</p>';
+    } else {
+      meters.innerHTML = MODELS.map(function (m) {
+        var c = meterCaption(m);
+        return '<figure class="meter" data-model="' + esc(m.id) + '">' + meterSvg(m, c.rate) +
+          '<figcaption><span class="meter-name">' + esc(m.name) + "</span>" +
+          '<span class="meter-num">' + esc(c.num) + "</span>" +
+          '<span class="meter-sub">' + esc(c.sub) + "</span></figcaption></figure>";
+      }).join("");
     }
+    // needles start at their value; later cursor moves get a short damped move
+    requestAnimationFrame(function () { requestAnimationFrame(function () { meters.classList.add("is-live"); }); });
+
+    $("st-day").textContent = A.day;
+    var rows = $("st-rows");
+    rows.innerHTML = list.length ? list.map(function (s, i) {
+      var m = modelOf(s.model);
+      var l7 = s.last7 && s.last7.attempts ? s.last7.passes + "/" + s.last7.attempts : "n/a";
+      var sk = s.streak && s.streak.kind ? s.streak.length + " " + (s.streak.kind === "pass" ? (s.streak.length === 1 ? "pass" : "passes") : (s.streak.length === 1 ? "fail" : "fails")) : "n/a";
+      return '<tr role="row"><td role="cell" class="st-rank td-rk">' + esc(RANK[s.model]) + "</td>" +
+        '<td role="cell" class="td-nm"><span class="st-ch">' + chNo(m) + '</span><span class="st-name">' + esc(s.name) + "</span></td>" +
+        '<td role="cell" class="num td-rt">' + esc(s.rateText) + "</td>" +
+        '<td role="cell" class="num td-ps"><span class="ml" aria-hidden="true">Passes</span>' + s.passes + "/" + s.attempts + "</td>" +
+        '<td role="cell" class="num td-l7"><span class="ml" aria-hidden="true">Last 7</span>' + l7 + "</td>" +
+        '<td role="cell" class="td-sk st-sk"><span class="ml" aria-hidden="true">Streak</span>' + sk + "</td></tr>";
+    }).join("") : '<tr role="row"><td role="cell" colspan="6">No standings yet.</td></tr>';
+
+    var note = $("noise-note");
+    var html = "";
+    if (N && A.noisePts != null) {
+      html += "<p><b>Small sample.</b> " + plural(N, "day", "days") + " of history and " + plural(A.totals.runs, "counted run", "counted runs") + " so far. " +
+        esc(noiseText()) + "</p>";
+    } else {
+      html += "<p><b>Small sample.</b> No logged days yet, so there is nothing to rank.</p>";
+    }
+    html += "<p>Void days are not attempts, so models can have different attempt counts. A rank marked = is a tie on rate and attempts.</p>";
+    html += A.sample ? "<p>These are practice runs. Treat the order as provisional.</p>" : "<p>Treat the order as provisional while the sample is small.</p>";
+    note.innerHTML = html;
+    updateMeters();
+  }
+  function updateMeters() {
+    var i = state.cursor;
+    setSeg($("mb-day"), N ? "d" + pad(DAYS[i], 2) : "d--", 20, "");
+    $("mb-day-sr").textContent = N ? "Meters show day " + DAYS[i] + "." : "";
+    doc.querySelectorAll("#meters .meter[data-model]").forEach(function (fig) {
+      var m = modelOf(fig.getAttribute("data-model"));
+      if (!m) return;
+      var c = meterCaption(m);
+      var nd = fig.querySelector(".needle");
+      if (nd) nd.style.setProperty("--a", needleAngle(c.rate).toFixed(2) + "deg");
+      fig.querySelector(".meter-num").textContent = c.num;
+      fig.querySelector(".meter-sub").textContent = c.sub;
+    });
+  }
+
+  // ------------------------------------------------------------------ section 2: compute modules
+  var TYPE_IDS = ["a", "b", "c", "d"];
+  function providerTypes() {
+    var order = [], map = {};
+    MODELS.forEach(function (m) {
+      var p = m.provider || "Provider not recorded";
+      if (!(p in map)) { map[p] = TYPE_IDS[order.length % TYPE_IDS.length]; order.push(p); }
+    });
+    return { order: order, map: map };
+  }
+  // Fig. 2-1. The full drawing (every slot, the mains panel) needs about 612px for its 12px labels to
+  // print at 11px or more. A narrower box gets the compact drawing: fitted modules only, larger labels,
+  // in as many rows as it takes to keep them at 11px or more.
+  var REAR_FULL_MIN = 612;
+  function rearLayout(w) {
+    var n = MODELS.length;
+    if (!n || w >= REAR_FULL_MIN) return null;
+    var per = Math.max(1, Math.min(n, Math.floor((w / 0.75 - 28) / 72)));
+    var rows = Math.ceil(n / per);
+    return Math.ceil(n / rows);
+  }
+  function rearSvg(types, perRow) {
+    var n = MODELS.length;
+    var compact = perRow != null;
+    var slots = n <= 6 ? 6 : 8;
+    var SW = 64, GAP = 8, BH = 206, ROWH = 300;
+    var rowsN = compact ? Math.max(1, Math.ceil(n / perRow)) : 1;
+    var X0 = compact ? 18 : 34;
+    var px = X0 + slots * (SW + GAP) + 6;
+    var Wd = compact ? X0 * 2 + perRow * (SW + GAP) - GAP : px + 196, Hd = compact ? rowsN * ROWH + 30 : 330;
+    var fs = compact ? { ch: 18, name: 15, type: 15 } : { ch: 17, name: 14, type: 13 };
+    var o = [];
+    var FONT = 'font-family="Barlow Condensed, Arial Narrow, sans-serif"';
+    for (var row = 0; row < rowsN; row++) {
+      var y0 = row * ROWH;
+      o.push('<rect x="10" y="' + (y0 + 22) + '" width="' + (Wd - 20) + '" height="244" rx="5" fill="#f3eee3" stroke="#2b2723" stroke-width="1.6"/>');
+      o.push('<path d="M10 ' + (y0 + 34) + "H" + (Wd - 10) + "M10 " + (y0 + 254) + "H" + (Wd - 10) + '" stroke="#2b2723" stroke-width="1" fill="none"/>');
+      [[20, 28], [Wd - 20, 28], [20, 260], [Wd - 20, 260]].forEach(function (c) {
+        o.push('<circle cx="' + c[0] + '" cy="' + (y0 + c[1]) + '" r="3.2" fill="none" stroke="#2b2723"/>');
+      });
+    }
+    var count = compact ? n : slots;
     for (var k = 0; k < count; k++) {
-      var c = svg("circle", { r: 2.8, class: cls }, parent);
-      svg("animateMotion", { dur: dur + "s", repeatCount: "indefinite", path: d, begin: "-" + (k * dur / count + delay).toFixed(2) + "s" }, c);
-    }
-  }
-
-  // ---------- hero rack ----------
-  function drawRack() {
-    var s = $("rack");
-    if (!s) return;
-    clear(s);
-    var compact = !!mqSM.matches;
-    var N = Math.max(results.length, 1);
-    var W = compact ? 380 : 600, H = compact ? 716 : 500;
-    s.setAttribute("viewBox", "0 0 " + W + " " + H);
-    s.setAttribute("class", compact ? "rack-compact" : "");
-    var x0 = compact ? 10 : 18, x1 = compact ? 330 : 350, yT = compact ? 52 : 50, yB = compact ? 456 : 478;
-    var DX = 18, DY = -10;
-    var cx = compact ? 182 : 494, by = compact ? 588 : 268, a = 58, bh = 46, sz = 21;
-
-    // verifier glow (behind everything)
-    svg("circle", { cx: cx, cy: by, r: compact ? 120 : 130, fill: "url(#arcGlow)" }, s);
-
-    // rack body: top + side faces give the 3/4 view
-    svg("polygon", { points: [x0, yT, x0 + DX, yT + DY, x1 + DX, yT + DY, x1, yT].join(" "), class: "rack-top" }, s);
-    svg("polygon", { points: [x1, yT, x1 + DX, yT + DY, x1 + DX, yB + DY, x1, yB].join(" "), class: "rack-side" }, s);
-    svg("rect", { x: x0, y: yT, width: x1 - x0, height: yB - yT, rx: 4, class: "rack-front" }, s);
-    svg("rect", { x: x0 + 6, y: yT + 6, width: 14, height: yB - yT - 12, rx: 2, class: "rack-rail" }, s);
-    svg("rect", { x: x1 - 20, y: yT + 6, width: 14, height: yB - yT - 12, rx: 2, class: "rack-rail" }, s);
-    for (var hy = yT + 14; hy < yB - 10; hy += 12) {
-      svg("rect", { x: x0 + 11, y: hy, width: 4, height: 4, class: "rack-hole" }, s);
-      svg("rect", { x: x1 - 15, y: hy, width: 4, height: 4, class: "rack-hole" }, s);
-    }
-    text(s, { x: x0 + 28, y: yT + 18, class: "rack-cap" }, "ARC-01 · " + results.length + "× GPU NODE · DAY " + DAY);
-
-    // sleds
-    var inner0 = yT + 28, inner1 = yB - 10, gap = compact ? 8 : 10;
-    var sledH = Math.min(68, (inner1 - inner0 - gap * (N - 1)) / N);
-    var sx = x0 + 28, sw = (x1 - 22) - sx;
-    var sledCy = [];
-    results.forEach(function (r, i) {
-      var m = M[r.model];
-      var y = inner0 + i * (sledH + gap), cy = y + sledH / 2;
-      sledCy.push(cy);
-      var g = svg("g", {}, s);
-      g.style.setProperty("--c", m.color);
-      [y + 10, y + sledH - 10].forEach(function (sy) {
-        svg("circle", { cx: x0 + 13, cy: sy, r: 2.6, class: "rack-screw" }, g);
-        svg("circle", { cx: x1 - 13, cy: sy, r: 2.6, class: "rack-screw" }, g);
-      });
-      svg("rect", { x: sx, y: y, width: sw, height: sledH, rx: 5, class: "sled" }, g);
-      svg("rect", { x: sx + 4, y: y + 8, width: 3, height: sledH - 16, rx: 1.5, fill: m.color }, g);
-      text(g, { x: sx + 14, y: y + (compact ? 20 : 19), class: "sled-name" }, m.name);
-      text(g, { x: sx + 14, y: y + (compact ? 37 : 35), class: "sled-stat " + (r.pass ? "is-pass" : "is-fail") },
-        r.void ? "VOID · API ERROR" : r.delta == null ? "NO ANSWER" : (r.pass ? "PASS " : "FAIL ") + fmtDelta(r.delta));
-      // step-budget bar (real data: steps used / max steps)
-      var by0 = y + sledH - (compact ? 13 : 14), bw = 62;
-      svg("rect", { x: sx + 14, y: by0, width: bw, height: 5, rx: 1, class: "util-bg" }, g);
-      svg("rect", { x: sx + 14, y: by0, width: Math.max(1, bw * Math.min(r.steps / MAXSTEPS, 1)), height: 5, rx: 1, fill: m.color, opacity: 0.85 }, g);
-      text(g, { x: sx + 14 + bw + 5, y: by0 + 5, class: "sled-mini" }, r.steps + "/" + MAXSTEPS);
-      // 4 SXM-style modules
-      for (var k = 0; k < 4; k++) {
-        var mx = sx + 112 + k * 26;
-        svg("rect", { x: mx, y: y + 8, width: 22, height: sledH - 16, rx: 2, fill: "url(#arcSpreader)", class: "sxm" }, g);
-        svg("rect", { x: mx + 5, y: y + 16, width: 12, height: sledH - 32, rx: 1, class: "sxm-die" }, g);
-        svg("rect", { x: mx, y: y + 8, width: 22, height: 2, fill: m.color, opacity: 0.9 }, g);
-      }
-      // 2x4 drive bays with activity LEDs
-      var rh = (sledH - 16 - 6) / 4;
-      for (var c = 0; c < 2; c++) for (var rw = 0; rw < 4; rw++) {
-        var bx = sx + 218 + c * 18, byy = y + 8 + rw * (rh + 2);
-        svg("rect", { x: bx, y: byy, width: 16, height: rh, rx: 1.5, class: "bay" }, g);
-        var led = svg("circle", { cx: bx + 12.5, cy: byy + rh / 2, r: 1.2, class: "bay-led" }, g);
-        led.style.animationDelay = (((i * 7 + rw * 3 + c * 5) % 9) * 0.23).toFixed(2) + "s";
-        led.style.animationDuration = (1.1 + ((i + rw + c) % 4) * 0.35).toFixed(2) + "s";
-      }
-      // status LED column
-      svg("circle", { cx: sx + sw - 9, cy: y + 13, r: 2.8, class: "led " + (r.pass ? "ok" : "bad") }, g);
-      svg("circle", { cx: sx + sw - 9, cy: y + 24, r: 2.2, class: "led-dim" }, g);
-      svg("circle", { cx: sx + sw - 9, cy: y + 34, r: 2.2, class: "led-dim" }, g);
-    });
-
-    // cable tray on top + a bundle of model-coloured cables down the back edge
-    var tx0 = x0 + 34, tx1 = x1 - 14, ty = yT - 8;
-    svg("polygon", { points: [tx0, ty, tx0 + DX * 0.7, ty + DY * 0.7, tx1 + DX * 0.7, ty + DY * 0.7, tx1, ty].join(" "), class: "tray-top" }, s);
-    results.forEach(function (r, i) {
-      var f = (3 + i * 2.6) / DX, xs = x1 + f * DX, yTop = yT + f * DY;
-      var d = "M" + (tx0 + 20 + i * 5) + " " + (ty - 2 + i * 0.6 * 0) + " L" + (xs - 3) + " " + (ty - 2) + " L" + xs + " " + (yTop + 2) + " V" + (sledCy[i] + f * DY);
-      svg("path", { d: d, class: "cable", stroke: M[r.model].color }, s);
-      svg("circle", { cx: xs, cy: sledCy[i] + f * DY, r: 1.8, fill: M[r.model].color }, s);
-    });
-    svg("rect", { x: tx0, y: ty, width: tx1 - tx0, height: 6, rx: 1, class: "tray-lip" }, s);
-
-    // traces from each node to the verifier
-    var entries = [];
-    var finalLeft = compact;
-    results.forEach(function (r, i) {
-      var j = compact ? (N - 1 - i) : i;
-      entries.push(by + 9 + j * ((bh - 18) / Math.max(N - 1, 1)));
-    });
-    var starts = sledCy.map(function (y) { return y + DY * 0.5; });
-    var laneIdx = lanes(starts, entries, finalLeft);
-    var bus = svg("g", {}, s);
-    results.forEach(function (r, i) {
-      var xs0 = x1 + DX + 3;
-      var xv = compact ? x1 + DX + 10 + laneIdx[i] * 6 : x1 + DX + 18 + laneIdx[i] * 9;
-      var ex = compact ? cx + a + 3 : cx - a - 3;
-      var d = ortho(xs0, starts[i], xv, entries[i], ex, compact ? 4 : 6);
-      svg("path", { d: d, class: "bus" }, bus);
-      svg("circle", { cx: xs0, cy: starts[i], r: 3, class: "via" }, bus);
-      svg("circle", { cx: ex, cy: entries[i], r: 3, class: "via" }, bus);
-      packets(bus, d, r.pass ? "packet-pass" : "packet-fail", 2.4 + i * 0.3, 2, i * 0.2);
-    });
-
-    // verifier appliance: isometric box with vent grille, ground-truth blocks on top
-    var g2 = svg("g", {}, s);
-    svg("polygon", { points: [cx - a, by, cx, by + a / 2, cx, by + a / 2 + bh, cx - a, by + bh].join(" "), class: "ver-left" }, g2);
-    svg("polygon", { points: [cx, by + a / 2, cx + a, by, cx + a, by + bh, cx, by + a / 2 + bh].join(" "), class: "ver-right" }, g2);
-    svg("polygon", { points: [cx, by - a / 2, cx + a, by, cx, by + a / 2, cx - a, by].join(" "), class: "ver-top" }, g2);
-    for (var v = 0; v < 5; v++) {
-      var vy = by + 12 + v * 6;
-      svg("line", { x1: cx - a + 8, y1: vy, x2: cx - 10, y2: vy + (a - 18) * 0.5, class: "ver-vent" }, g2);
-    }
-    svg("polygon", { points: [cx + 10, by + a / 2 + 2, cx + a - 10, by + 7, cx + a - 10, by + 19, cx + 10, by + a / 2 + 14].join(" "), class: "ver-panel" }, g2);
-    svg("circle", { cx: cx + a - 16, cy: by + bh - 4, r: 2.6, class: "led ok" }, g2);
-    var cy0 = by + 4 - 1.5 * sz;
-    [0, 1, 2].forEach(function (j) { cube(g2, cx, cy0 - j * sz, sz, j === 2); });
-    var topY = cy0 - 2 * sz - sz / 2;
-    text(s, { x: cx, y: topY - 34, "text-anchor": "middle", class: "chain-label" }, "GROUND TRUTH");
-    text(s, { x: cx, y: topY - 14, "text-anchor": "middle", class: "chain-big" }, gtText());
-    var botY = by + a / 2 + bh;
-    text(s, { x: cx, y: botY + 26, "text-anchor": "middle", class: "chain-label" }, "VERIFIER · SNAPSHOT " + SLOT_LABEL.toUpperCase());
-    text(s, { x: cx, y: botY + 46, "text-anchor": "middle", class: "chain-big" }, SLOT != null ? "#" + SLOT : "n/a");
-
-    if (SAMPLE) text(s, { x: W - 6, y: compact ? 16 : 18, "text-anchor": "end", class: "wm" }, "SAMPLE DATA");
-    applyZone($("heroVisual"));
-  }
-
-  function cube(p, cx, cy, sz, top) {
-    var g = svg("g", {}, p);
-    svg("polygon", { points: [cx - sz, cy, cx, cy + sz / 2, cx, cy + sz * 1.5, cx - sz, cy + sz].join(" "), class: "block-left" }, g);
-    svg("polygon", { points: [cx, cy + sz / 2, cx + sz, cy, cx + sz, cy + sz, cx, cy + sz * 1.5].join(" "), class: "block-right" }, g);
-    var t = svg("polygon", { points: [cx, cy - sz / 2, cx + sz, cy, cx, cy + sz / 2, cx - sz, cy].join(" "), class: "block-top" }, g);
-    if (top) {
-      t.style.stroke = "var(--pass)";
-      svg("path", { d: "M" + (cx - 7) + " " + cy + " l5 4.5 l10 -9", class: "block-check" }, g);
-    }
-  }
-
-  // ---------- off-screen pausing (CSS + SMIL) ----------
-  var zoneState = {};
-  function applyZone(el) {
-    if (!el) return;
-    var off = zoneState[el.id] === true;
-    el.classList.toggle("paused", off);
-    var svgs = el.tagName.toLowerCase() === "svg" ? [el] : Array.prototype.slice.call(el.querySelectorAll("svg"));
-    svgs.forEach(function (sv) {
-      if (sv.ownerSVGElement) return; // only root svgs carry the SMIL clock
-      try { if (off || RM) { if (sv.pauseAnimations) sv.pauseAnimations(); } else if (sv.unpauseAnimations) sv.unpauseAnimations(); } catch (e) { /* ignore */ }
-    });
-  }
-  function watchZones() {
-    var zones = Array.prototype.slice.call(document.querySelectorAll(".anim-zone"));
-    if (!("IntersectionObserver" in window)) return;
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        zoneState[en.target.id] = !en.isIntersecting;
-        applyZone(en.target);
-      });
-    }, { rootMargin: "80px" });
-    zones.forEach(function (z) { io.observe(z); });
-  }
-
-  safe("rack", function () {
-    drawRack();
-    on(mqSM, function () { safe("rack", drawRack); });
-  });
-
-  // ---------- stats: server front LCD ----------
-  safe("stats", function () {
-    var N = Math.max(models.length, 1);
-    var defs = [
-      { k: "Day", v: DAY, dec: 0, small: " / " + TOTAL, frac: DAY / TOTAL },
-      { k: "Runs logged", v: runsTotal, dec: 0, frac: runsTotal / (TOTAL * N) },
-      { k: "Runs with stored evidence", v: storedPct, dec: 0, small: "%", frac: storedPct / 100 },
-      { k: "Compute spent", v: computeUsd, dec: 2, pre: "$", frac: computeUsd / Math.max(computeUsd / Math.max(DAY, 1) * TOTAL, 0.01) }
-    ];
-    function fmt(d, v) { return (d.pre || "") + (d.dec ? v.toFixed(d.dec) : Math.round(v).toLocaleString("en-US")); }
-    $("stats").innerHTML = defs.map(function (d, i) {
-      var lit = Math.round(Math.max(0, Math.min(1, d.frac)) * 12);
-      var rail = "";
-      for (var k = 0; k < 12; k++) rail += "<i" + (k < lit ? ' class="on"' : "") + "></i>";
-      return '<div class="stat"><div class="led-rail" aria-hidden="true">' + rail + '</div><div class="k">' + esc(d.k) + (SAMPLE ? ' <span class="tag-sample">SAMPLE</span>' : "") + '</div>' +
-        '<div class="v"><span class="sr-only">' + esc(fmt(d, d.v) + (d.small || "")) + '</span><span aria-hidden="true"><span class="cnt" data-i="' + i + '">' + esc(fmt(d, d.v)) + "</span>" +
-        (d.small ? "<small>" + esc(d.small) + "</small>" : "") + "</span></div></div>";
-    }).join("");
-    if (RM || !("IntersectionObserver" in window) || !window.requestAnimationFrame) return;
-    var cnts = $("stats").querySelectorAll(".cnt");
-    var io = new IntersectionObserver(function (en) {
-      if (!en[0].isIntersecting) return;
-      io.disconnect();
-      var t0 = null;
-      function frame(t) {
-        if (t0 == null) t0 = t;
-        var p = Math.min((t - t0) / 1100, 1), e = 1 - Math.pow(1 - p, 3);
-        Array.prototype.forEach.call(cnts, function (el) { var d = defs[+el.getAttribute("data-i")]; el.textContent = fmt(d, d.v * e); });
-        if (p < 1) requestAnimationFrame(frame);
-      }
-      requestAnimationFrame(frame);
-    }, { threshold: 0.4 });
-    io.observe($("stats"));
-  });
-
-  // ---------- today ----------
-  safe("task", function () {
-    $("taskCard").innerHTML =
-      '<div class="label">Task · ' + esc(D.category || "") + "</div>" +
-      "<h3>" + esc(D.today.title || "Today's task") + "</h3>" +
-      '<p class="prompt">' + esc(D.today.prompt || "") + "</p>" +
-      '<div class="truth"><div class="label">Ground truth</div><div class="v">' + esc(gtText()) + "</div></div>" +
-      '<div class="kv"><span>Source</span><span>' + esc(D.today.source || "n/a") + "</span></div>" +
-      '<div class="kv"><span>' + SLOT_LABEL + "</span><span>" + esc(SLOT != null ? "#" + SLOT : "n/a") + "</span></div>" +
-      '<div class="kv"><span>Pass if</span><span>' + THR + "% below best (" + Math.round(THR * 100) + " bps); above best fails</span></div>" +
-      '<div class="tools">' + (D.today.tools || []).map(function (t) { return '<span class="tool">' + esc(t) + "</span>"; }).join("") + "</div>" +
-      (D.today.verify ? '<p class="verify">' + esc(D.today.verify) + "</p>" : "");
-  });
-
-  var traceFocusAfterSelect = false;
-  safe("results", function () {
-    var tbody = $("resultsTable").querySelector("tbody");
-    tbody.innerHTML = results.map(function (r) {
-      var m = M[r.model];
-      var w = r.delta == null ? 100 : Math.max(4, Math.min(Math.abs(r.delta) / 8, 1) * 100);
-      return '<tr data-model="' + esc(r.model) + '">' +
-        '<td><div class="mname"><span class="dot" style="background:' + m.color + '"></span><div>' + esc(m.name) + '<span class="mvendor">' + esc(m.vendor || "") + "</span></div></div></td>" +
-        '<td class="num">' + (r.answer == null ? "no answer" : r.answer.toFixed(4)) + "</td>" +
-        '<td><div class="delta" title="' + esc(fmtBps(r.delta)) + '"><div class="delta-bar meter"><span style="width:' + w + "%;background:" + (r.pass ? "var(--pass)" : "var(--fail)") + '"></span></div>' + fmtDelta(r.delta) + "</div></td>" +
-        '<td><span class="pill ' + (r.pass ? "pass" : r.void ? "void" : "fail") + '">' + verdict(r) + "</span></td>" +
-        '<td class="num hide-sm">' + usd(r.cost) + "</td>" +
-        '<td class="num hide-sm">' + r.steps + "</td>" +
-        '<td class="go"><button type="button" class="go-btn" data-model="' + esc(r.model) + '" aria-label="Open trace for ' + esc(m.name) + '"><span class="go-label">Trace </span>→</button></td></tr>';
-    }).join("");
-    tbody.addEventListener("click", function (e) {
-      var tr = e.target.closest("tr");
-      if (!tr) return;
-      selectTrace(tr.getAttribute("data-model"));
-      $("trace").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
-      var tab = document.querySelector('.trace-tab[aria-selected="true"]');
-      if (tab) tab.focus({ preventScroll: true });
-    });
-    if (fotd) {
-      $("fotd").hidden = false;
-      $("fotd").innerHTML = '<span class="tag">Fail of the day</span><p><b>' + esc(M[fotd.model].name) + ".</b> " + esc(fotd.text || "") + "</p>";
-    }
-  });
-
-  // ---------- traces ----------
-  var ICON = {
-    think: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2.5" y="2.5" width="5" height="5" rx=".6"/><path d="M4 .5v2M6 .5v2M4 7.5v2M6 7.5v2M.5 4h2M.5 6h2M7.5 4h2M7.5 6h2"/></svg>',
-    tool: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M3.5.8v2.4M6.5.8v2.4M2.2 3.2h5.6v1.6a2.8 2.8 0 0 1-5.6 0zM5 7.6v1.8"/></svg>',
-    result: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 1.5v3.2a1.6 1.6 0 0 1-1.6 1.6H1.8M4 4.1 1.8 6.3 4 8.5"/></svg>',
-    error: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 1 9.3 8.8H.7z"/><path d="M5 4v2.2M5 7.5v.1"/></svg>',
-    answer: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m1.6 5.3 2.3 2.3 4.5-5"/></svg>',
-    other: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="1.8" fill="currentColor"/></svg>'
-  };
-  var tabOrder = results.map(function (r) { return r.model; });
-
-  safe("traceTabs", function () {
-    var tabs = $("traceTabs");
-    tabs.innerHTML = results.map(function (r) {
-      var m = M[r.model];
-      return '<button type="button" class="trace-tab" role="tab" id="tab-' + esc(r.model) + '" aria-controls="tracePanel" aria-selected="false" tabindex="-1" data-model="' + esc(r.model) + '" style="--tab-color:' + m.color + '"><span class="dot" style="background:' + m.color + '" aria-hidden="true"></span>' + esc(m.name) + "</button>";
-    }).join("");
-    tabs.addEventListener("click", function (e) {
-      var b = e.target.closest("button");
-      if (b) selectTrace(b.getAttribute("data-model"));
-    });
-    tabs.addEventListener("keydown", function (e) {
-      var cur = document.activeElement && document.activeElement.getAttribute("data-model");
-      var i = tabOrder.indexOf(cur), n = tabOrder.length, j = -1;
-      if (i < 0 || !n) return;
-      if (e.key === "ArrowRight") j = (i + 1) % n;
-      else if (e.key === "ArrowLeft") j = (i - 1 + n) % n;
-      else if (e.key === "Home") j = 0;
-      else if (e.key === "End") j = n - 1;
-      if (j < 0) return;
-      e.preventDefault();
-      selectTrace(tabOrder[j]);
-      $("tab-" + tabOrder[j]).focus();
-    });
-  });
-
-  function telemetry(r) {
-    var s = svg("svg", { viewBox: "0 0 252 168", class: "telemetry", role: "img", "aria-label": "Latency " + r.latency.toFixed(1) + " seconds, " + r.steps + " of " + MAXSTEPS + " steps, cost " + usd(r.cost) });
-    // oscilloscope: latency as pulse width (scaled to the slowest model today)
-    var maxLat = Math.max.apply(null, results.map(function (x) { return x.latency; }).concat([0.1]));
-    svg("rect", { x: 0.5, y: 0.5, width: 251, height: 66, rx: 8, class: "tm-bg" }, s);
-    for (var gx = 21; gx < 252; gx += 21) svg("line", { x1: gx, y1: 4, x2: gx, y2: 63, class: "tm-grid" }, s);
-    for (var gy = 17; gy < 66; gy += 16) svg("line", { x1: 4, y1: gy, x2: 248, y2: gy, class: "tm-grid" }, s);
-    var w = 20 + 180 * (r.latency / maxLat);
-    var x0 = 14, base = 52, hi = 22;
-    var pts = [[4, base], [x0, base], [x0 + 3, hi], [x0 + 6, hi + 3], [x0 + w - 3, hi + 1], [x0 + w, base], [x0 + w + 4, base + 3], [x0 + w + 8, base], [248, base]];
-    var wave = svg("polyline", { points: pts.map(function (p) { return p[0].toFixed(1) + "," + p[1]; }).join(" "), class: "tm-wave" + (r.pass ? "" : " fail") }, s);
-    void wave;
-    text(s, { x: 10, y: 14, class: "tm-label" }, "LATENCY");
-    text(s, { x: 242, y: 14, "text-anchor": "end", class: "tm-value" }, r.latency.toFixed(1) + " s");
-    // segmented LED bar: steps used of the step budget
-    text(s, { x: 2, y: 84, class: "tm-label" }, "STEPS");
-    text(s, { x: 250, y: 84, "text-anchor": "end", class: "tm-value" }, r.steps + " / " + MAXSTEPS);
-    var segW = (248 - 2 * (MAXSTEPS - 1)) / MAXSTEPS;
-    for (var k = 0; k < MAXSTEPS; k++) {
-      svg("rect", { x: 2 + k * (segW + 2), y: 90, width: segW, height: 10, rx: 1.5, class: "tm-seg" + (k < r.steps ? (r.steps > MAXSTEPS ? " over" : " on") : "") }, s);
-    }
-    // power-draw style gauge: cost vs. the most expensive run today
-    var maxCost = Math.max.apply(null, results.map(function (x) { return x.cost; }).concat([0.0001]));
-    var f = Math.max(0, Math.min(1, r.cost / maxCost));
-    var gcx = 36, gcy = 160, gr = 28;
-    function pt(t) { var ang = Math.PI * (1 - t); return [gcx + gr * Math.cos(ang), gcy - gr * Math.sin(ang)]; }
-    var p0 = pt(0), p1 = pt(1), pf = pt(f);
-    svg("path", { d: "M" + p0[0] + " " + p0[1] + " A" + gr + " " + gr + " 0 0 1 " + p1[0].toFixed(2) + " " + p1[1].toFixed(2), class: "tm-arc-bg" }, s);
-    if (f > 0.001) svg("path", { d: "M" + p0[0] + " " + p0[1] + " A" + gr + " " + gr + " 0 0 1 " + pf[0].toFixed(2) + " " + pf[1].toFixed(2), class: "tm-arc" }, s);
-    var nd = pt(f);
-    svg("line", { x1: gcx, y1: gcy, x2: (gcx + (nd[0] - gcx) * 0.8).toFixed(2), y2: (gcy + (nd[1] - gcy) * 0.8).toFixed(2), class: "tm-needle" }, s);
-    svg("circle", { cx: gcx, cy: gcy, r: 2.5, fill: "var(--text)" }, s);
-    text(s, { x: 78, y: 132, class: "tm-label" }, "COST THIS RUN");
-    text(s, { x: 78, y: 148, class: "tm-value" }, usd(r.cost));
-    text(s, { x: 78, y: 162, class: "tm-label" }, "scale: max cost today");
-    return s;
-  }
-
-  function selectTrace(id) {
-    if (!known(id) || !R[id]) return;
-    var m = M[id], r = R[id], steps = traces[id] || [];
-    Array.prototype.forEach.call(document.querySelectorAll(".trace-tab"), function (b) {
-      var sel = b.getAttribute("data-model") === id;
-      b.setAttribute("aria-selected", sel ? "true" : "false");
-      b.setAttribute("tabindex", sel ? "0" : "-1");
-    });
-    $("tracePanel").setAttribute("aria-labelledby", "tab-" + id);
-    $("traceList").innerHTML = steps.length ? steps.map(function (s, i) {
-      var t = ICON.hasOwnProperty(s && s.t) && s.t !== "other" ? s.t : "other";
-      return '<li class="s-' + t + '" style="animation-delay:' + i * 70 + 'ms"><span class="step-icon" aria-hidden="true">' + ICON[t] + '</span><span class="step-type">' + esc((s && s.t) || "step") + '</span><p class="step-text">' + esc(s && s.x) + "</p></li>";
-    }).join("") : '<li class="s-other"><span class="step-icon" aria-hidden="true">' + ICON.other + '</span><span class="step-type">no trace</span><p class="step-text">No trace was stored for this run.</p></li>';
-    var verdict = r.pass
-      ? "At most " + THR + "% below the best route. Pass."
-      : (fotd && fotd.model === id ? fotd.text : (r.answer == null ? "Never produced a valid answer." : (r.delta != null && r.delta > 0 ? "Above the best reachable output (hallucinated route)." : "More than " + THR + "% below the best route.")));
-    var side = $("traceSide");
-    side.innerHTML =
-      '<div class="kicker">' + esc(m.name) + " · final answer" + (SAMPLE ? ' <span class="tag-sample">SAMPLE</span>' : "") + "</div>" +
-      '<div class="big" style="color:' + (r.pass ? "var(--pass)" : "var(--fail)") + '">' + (r.answer == null ? "none" : r.answer.toFixed(4)) + "</div>" +
-      '<div class="mono muted" style="font-size:13px;margin-bottom:10px">best ' + esc(gtText()) + "</div>" +
-      '<div id="tmSlot"></div>' +
-      '<div class="kv"><span>vs. best</span><span>' + fmtDelta(r.delta) + " · " + fmtBps(r.delta) + "</span></div>" +
-      '<div class="kv"><span>Steps</span><span>' + r.steps + " of " + MAXSTEPS + "</span></div>" +
-      '<div class="kv"><span>Latency</span><span>' + r.latency.toFixed(1) + "s</span></div>" +
-      '<div class="kv"><span>Cost</span><span>' + usd(r.cost) + "</span></div>" +
-      '<p class="verdict">' + esc(verdict) + "</p>";
-    $("tmSlot").appendChild(telemetry(r));
-  }
-  safe("traceInit", function () {
-    var first = fotd && R[fotd.model] ? fotd.model : (results[0] && results[0].model);
-    if (first) selectTrace(first);
-  });
-
-  // ---------- chart ----------
-  safe("chart", function () {
-    var n = N_HIST;
-    var chart = $("chart"), wrap = $("chartWrap");
-    $("boardSub").textContent = "Cumulative pass rate: passes ÷ attempts since day " + Math.max(FIRST_DAY, 1) + ". One task per day, so each model has n = " + n + " attempt" + (n === 1 ? "" : "s") + " so far.";
-    if (n === 0) {
-      wrap.hidden = true; $("chartEmpty").hidden = false; return;
-    }
-    var W = 760, H = 320;
-    var all = [];
-    models.forEach(function (m) { S[m.id].rates.forEach(function (v) { if (v != null) all.push(v); }); });
-    var mn = all.length ? Math.min.apply(null, all) : 0;
-    var YMIN = Math.max(0, Math.min(40, Math.floor(mn / 10) * 10 - 10)), YMAX = 100;
-    var span = Math.max(n - 1, 1);
-    function px(i) { return n === 1 ? W / 2 : (i / span) * W; }
-    function py(v) { return 300 - ((v - YMIN) / (YMAX - YMIN)) * 290; }
-    var step = (YMAX - YMIN) > 60 ? 20 : 10;
-    for (var gv = YMIN; gv <= YMAX; gv += step) {
-      svg("line", { x1: 0, x2: W, y1: py(gv), y2: py(gv), class: "grid-line" }, chart);
-      var lab = document.createElement("div");
-      lab.className = "axis";
-      lab.style.left = "0";
-      lab.style.top = "calc(" + (py(gv) / H) * 100 + "% - 16px)";
-      lab.textContent = gv + "%";
-      wrap.appendChild(lab);
-    }
-    var ticks = n === 1 ? [0] : [0, Math.floor((n - 1) / 2), n - 1].filter(function (v, i, a) { return a.indexOf(v) === i; });
-    ticks.forEach(function (i) {
-      var lab = document.createElement("div");
-      lab.className = "axis";
-      lab.style.bottom = "-22px";
-      lab.style.left = (px(i) / W) * 100 + "%";
-      lab.style.transform = n === 1 ? "translateX(-50%)" : i === 0 ? "none" : i === n - 1 ? "translateX(-100%)" : "translateX(-50%)";
-      lab.textContent = "Day " + (FIRST_DAY + i);
-      wrap.appendChild(lab);
-    });
-    if (SAMPLE) {
-      var wm = document.createElement("div");
-      wm.className = "wm-html"; wm.textContent = "SAMPLE DATA"; wm.setAttribute("aria-hidden", "true");
-      wrap.appendChild(wm);
-    }
-    var cursor = svg("line", { y1: 0, y2: H, class: "cursor", visibility: "hidden" }, chart);
-    var lines = {}, dots = {}, single = {};
-    models.forEach(function (m) {
-      var pts = [];
-      for (var i = 0; i < n; i++) { var v = rateAt(m.id, i); if (v != null) pts.push(px(i).toFixed(1) + "," + py(v).toFixed(1)); }
-      lines[m.id] = svg("polyline", { points: pts.join(" "), class: "series", stroke: m.color }, chart);
-      if (pts.length === 1) {
-        var xy = pts[0].split(",");
-        single[m.id] = svg("circle", { cx: xy[0], cy: xy[1], r: 4, fill: m.color, class: "series-dot" }, chart);
-      }
-      var dot = document.createElement("div");
-      dot.className = "chart-dot";
-      dot.style.background = m.color;
-      wrap.appendChild(dot);
-      dots[m.id] = dot;
-    });
-    var hidden = {};
-    $("legend").innerHTML = models.map(function (m) {
-      return '<button type="button" aria-pressed="true" data-model="' + esc(m.id) + '"><span class="dot" style="background:' + m.color + '" aria-hidden="true"></span>' + esc(m.name) + "</button>";
-    }).join("");
-    $("legend").addEventListener("click", function (e) {
-      var b = e.target.closest("button");
-      if (!b) return;
-      var id = b.getAttribute("data-model");
-      hidden[id] = !hidden[id];
-      b.setAttribute("aria-pressed", String(!hidden[id]));
-      lines[id].classList.toggle("off", !!hidden[id]);
-      if (single[id]) single[id].classList.toggle("off", !!hidden[id]);
-      if (cur >= 0) show(cur, true);
-    });
-    var tip = $("tip"), live = $("chartLive"), cur = -1;
-    function show(i, force) {
-      var rect = wrap.getBoundingClientRect();
-      var x = px(i);
-      cursor.setAttribute("x1", x); cursor.setAttribute("x2", x);
-      cursor.setAttribute("visibility", "visible");
-      models.forEach(function (m) {
-        var d = dots[m.id], v = rateAt(m.id, i);
-        if (hidden[m.id] || v == null) { d.style.display = "none"; return; }
-        d.style.display = "block";
-        d.style.left = (x / W) * 100 + "%";
-        d.style.top = (py(v) / H) * 100 + "%";
-      });
-      if (i !== cur || force) {
-        var rows = models.filter(function (m) { return !hidden[m.id] && rateAt(m.id, i) != null; }).map(function (m) {
-          var s = S[m.id], k = i - (N_HIST - s.rates.length), detail = "";
-          if (s.hasLog && k >= 0) {
-            var p = 0, a = 0;
-            for (var j = 0; j <= k; j++) if (s.outcomes[j] != null) { a++; p += s.outcomes[j]; }
-            detail = " (" + p + "/" + a + ")";
-          }
-          return { m: m, v: rateAt(m.id, i), detail: detail };
-        }).sort(function (a, b) { return b.v - a.v; });
-        tip.innerHTML = '<div style="color:var(--text);margin-bottom:6px">Day ' + (FIRST_DAY + i) + "</div>" + rows.map(function (o) {
-          return '<div class="row"><span><span class="dot" style="background:' + o.m.color + '"></span>' + esc(o.m.name) + "</span><span>" + pct(o.v) + esc(o.detail) + "</span></div>";
-        }).join("");
-        live.textContent = "Day " + (FIRST_DAY + i) + ": " + rows.map(function (o) { return o.m.name + " " + pct(o.v) + o.detail; }).join(", ");
-        cur = i;
-      }
-      tip.hidden = false;
-      var left = (x / W) * rect.width + 14;
-      if (left > rect.width - tip.offsetWidth - 4) left = (x / W) * rect.width - tip.offsetWidth - 14;
-      left = Math.max(0, Math.min(left, rect.width - tip.offsetWidth));
-      tip.style.left = left + "px";
-    }
-    function hide() {
-      tip.hidden = true;
-      cursor.setAttribute("visibility", "hidden");
-      Object.keys(dots).forEach(function (k) { dots[k].style.display = "none"; });
-    }
-    function fromEvent(e) {
-      var rect = wrap.getBoundingClientRect();
-      var frac = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
-      return n === 1 ? 0 : Math.round(frac * (n - 1));
-    }
-    wrap.addEventListener("pointermove", function (e) { show(fromEvent(e)); });
-    wrap.addEventListener("pointerdown", function (e) { show(fromEvent(e)); });
-    wrap.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") hide(); });
-    wrap.addEventListener("keydown", function (e) {
-      var i = cur < 0 ? n - 1 : cur;
-      if (e.key === "ArrowRight") i = Math.min(n - 1, i + 1);
-      else if (e.key === "ArrowLeft") i = Math.max(0, i - 1);
-      else if (e.key === "Home") i = 0;
-      else if (e.key === "End") i = n - 1;
-      else if (e.key === "Escape") { hide(); return; }
-      else return;
-      e.preventDefault();
-      show(i);
-    });
-    wrap.addEventListener("focus", function () { show(cur < 0 ? n - 1 : cur); });
-    wrap.addEventListener("blur", hide);
-  });
-
-  // ---------- board ----------
-  var meters = [];
-  safe("board", function () {
-    if (N_HIST === 0) {
-      $("board").innerHTML = '<li class="muted">No history yet.</li>';
-      return;
-    }
-    var ranked = models.slice().sort(function (a, b) {
-      var va = latestRate(a.id), vb = latestRate(b.id);
-      return (vb == null ? -1 : vb) - (va == null ? -1 : va) || a.name.localeCompare(b.name);
-    });
-    $("board").innerHTML = ranked.map(function (m, i) {
-      var s = S[m.id], acc = latestRate(m.id);
-      var prev = N_HIST > 7 ? rateAt(m.id, N_HIST - 8) : null;
-      var wk = acc != null && prev != null ? Math.round((acc - prev) * 10) / 10 : null;
-      var arrow = wk == null || wk === 0
-        ? '<span class="muted" aria-hidden="true">—</span><span class="sr-only">no change over 7 days</span>'
-        : wk > 0
-          ? '<span class="up"><span aria-hidden="true">▲</span>' + wk.toFixed(1) + 'pp</span><span class="sr-only"> up over 7 days</span>'
-          : '<span class="down"><span aria-hidden="true">▼</span>' + Math.abs(wk).toFixed(1) + 'pp</span><span class="sr-only"> down over 7 days</span>';
-      var nTxt = s.hasLog ? s.passes + "/" + s.attempts + " · n=" + s.attempts : "n=" + s.rates.length;
-      return '<li style="--c:' + m.color + '"><span class="rank">' + String(i + 1).padStart(2, "0") + '</span><div class="mname"><span class="dot" style="background:' + m.color + '" aria-hidden="true"></span><div>' + esc(m.name) + (SAMPLE ? ' <span class="tag-sample">SAMPLE</span>' : "") + '<span class="mvendor">7d ' + arrow + '</span></div></div><span class="acc">' + pct(acc) + "<small>" + esc(nTxt) + '</small></span><div class="bar meter"><span style="width:' + (acc == null ? 0 : Math.max(0, Math.min(100, acc))) + "%;background:" + m.color + '"></span></div></li>';
-    }).join("");
-    var moe = Math.round(196 * Math.sqrt(0.5 / N_HIST));
-    $("boardNote").textContent = "Small samples. With n = " + N_HIST + " per model, gaps under about " + moe + " points between two models are within noise.";
-  });
-
-  // ---------- GPU card ----------
-  function P(r, deg) { var t = deg * Math.PI / 180; return (r * Math.cos(t)).toFixed(2) + " " + (r * Math.sin(t)).toFixed(2); }
-  function fan(parent, cx, cy, R, slow) {
-    var g = svg("g", { transform: "translate(" + cx + " " + cy + ")" }, parent);
-    svg("circle", { r: R, class: "hw-fan-ring" }, g);
-    svg("circle", { r: R - 3.5, class: "hw-fan-well" }, g);
-    var b = svg("g", { class: "fan-blades" + (slow ? " slow" : "") }, g);
-    svg("circle", { r: R - 4, fill: "none", stroke: "none" }, b); // symmetric bbox for a true centre spin
-    var ri = 9.5, ro = R - 5.5;
-    for (var a = 0; a < 360; a += 40) {
-      var d = "M" + P(ri, a) + " Q" + P(ro * 0.62, a + 10) + " " + P(ro, a + 26) +
-        " A" + ro + " " + ro + " 0 0 1 " + P(ro, a + 48) +
-        " Q" + P(ro * 0.55, a + 36) + " " + P(ri, a + 30) + " Z";
-      svg("path", { d: d, class: "hw-blade" }, b);
-    }
-    svg("circle", { r: 9.5, class: "hw-hub" }, g);
-    svg("circle", { r: 3.8, class: "hw-cap" }, g);
-  }
-  function gpuCard(m, r) {
-    var pass = !!(r && r.pass);
-    var s = svg("svg", { viewBox: "0 0 320 140", class: "gpu", "aria-hidden": "true", focusable: "false" });
-    s.style.setProperty("--c", m.color);
-    // 1. PCB, traces, gold PCIe fingers with key notch, backplate edge
-    svg("rect", { x: 22, y: 9, width: 292, height: 5, rx: 1.5, class: "hw-backplate" }, s);
-    svg("rect", { x: 22, y: 13, width: 292, height: 107, rx: 3, class: "hw-pcb" }, s);
-    var notch = 8, fw = 4, fp = 6.1, fx0 = 66;
-    svg("rect", { x: fx0 - 4, y: 118, width: notch * fp + 1, height: 14, rx: 1, class: "hw-pcb" }, s);
-    svg("rect", { x: fx0 + (notch + 1) * fp - 3, y: 118, width: (30 - notch - 1) * fp + 6, height: 14, rx: 1, class: "hw-pcb" }, s);
-    for (var i = 0; i < 31; i++) {
-      if (i === notch) continue;
-      svg("rect", { x: (fx0 + i * fp).toFixed(1), y: 121, width: fw, height: 10, rx: 0.6, class: "hw-gold" }, s);
-    }
-    var tr = svg("g", {}, s);
-    ["M30 117 H58 l3 -3 H112", "M124 116 H150 l3 -3 H206", "M214 114 H262 l4 4 H306"].forEach(function (d) { svg("path", { d: d, class: "hw-trace" }, tr); });
-    [[112, 114], [124, 116], [206, 113], [214, 114], [306, 118], [30, 117]].forEach(function (v) { svg("circle", { cx: v[0], cy: v[1], r: 1.7, class: "hw-via" }, tr); });
-    // 6. two 8-pin power headers on top
-    [244, 276].forEach(function (hx) {
-      svg("rect", { x: hx, y: 1, width: 28, height: 11, rx: 1.5, class: "hw-header" }, s);
-      for (var k = 0; k < 4; k++) {
-        svg("rect", { x: hx + 3 + k * 6.1, y: 3, width: 3.6, height: 2.6, class: "hw-pin" }, s);
-        svg("rect", { x: hx + 3 + k * 6.1, y: 6.8, width: 3.6, height: 2.6, class: "hw-pin" }, s);
-      }
-    });
-    // 2. I/O bracket: 3 display-port cutouts, 1 HDMI-like, vent slots
-    svg("rect", { x: 3, y: 3, width: 19, height: 132, rx: 1.5, fill: "url(#arcMetal)", class: "hw-bracket" }, s);
-    svg("rect", { x: 8, y: 133, width: 9, height: 6, rx: 1, fill: "url(#arcMetal)" }, s);
-    svg("circle", { cx: 12.5, cy: 9, r: 2.2, class: "hw-screw" }, s);
-    [20, 34, 48].forEach(function (y) { svg("path", { d: "M8 " + y + " h9 v8 h-6.5 l-2.5 -2.5 z", class: "hw-cut" }, s); });
-    svg("path", { d: "M7.5 63 h10 v7 l-1.5 2 h-7 l-1.5 -2 z", class: "hw-cut" }, s);
-    for (var vy = 84; vy <= 124; vy += 5) svg("rect", { x: 9, y: vy, width: 7, height: 2.2, rx: 1, class: "hw-cut" }, s);
-    // 3. shroud with chamfered corners, accent stripe, etched label
-    svg("polygon", { points: "26,17 298,17 312,31 312,104 300,114 42,114 26,100", fill: "url(#arcShroud)", class: "hw-shroud" }, s);
-    svg("polyline", { points: "28,19 297,19 310,32", class: "hw-shroud-edge" }, s);
-    svg("path", { d: "M46 22 H292 L304 34", class: "hw-accent" }, s);
-    svg("path", { d: "M30 96 L44 110 H118", class: "hw-accent soft" }, s);
-    // 5. heatsink fin stack through a shroud cutout
-    svg("rect", { x: 136, y: 28, width: 64, height: 58, rx: 3, class: "hw-window" }, s);
-    for (var f = 0; f < 20; f++) svg("rect", { x: (138.5 + f * 3).toFixed(1), y: 30, width: 1.5, height: 54, fill: "url(#arcFin)" }, s);
-    text(s, { x: 168, y: 101, "text-anchor": "middle", class: "hw-label" }, "ARC·" + String(m.name).toUpperCase());
-    [[34, 24], [304, 92]].forEach(function (p) { svg("circle", { cx: p[0], cy: p[1], r: 1.8, class: "hw-screw" }, s); });
-    // 4. two axial fans, 9 curved blades each
-    fan(s, 82, 65.5, 38, !pass);
-    fan(s, 254, 65.5, 38, !pass);
-    // 7. status LED
-    svg("circle", { cx: 290, cy: 106, r: 6, class: "hw-led-glow", fill: pass ? "var(--pass)" : "var(--fail)" }, s);
-    svg("circle", { cx: 290, cy: 106, r: 2.6, fill: pass ? "var(--pass)" : "var(--fail)" }, s);
-    return s;
-  }
-
-  function spark(id, color) {
-    var s = svg("svg", { viewBox: "0 0 100 36", preserveAspectRatio: "none", class: "spark", "aria-hidden": "true" });
-    var h = S[id].rates.filter(function (v) { return v != null; });
-    if (!h.length) return s;
-    var mn = Math.min.apply(null, h) - 3, mx = Math.max.apply(null, h) + 3;
-    if (mx - mn < 1) { mn -= 5; mx += 5; }
-    var sp = Math.max(h.length - 1, 1);
-    var pts = h.map(function (v, i) { return (h.length === 1 ? 50 : (i / sp) * 100).toFixed(2) + "," + (34 - ((v - mn) / (mx - mn)) * 32).toFixed(2); });
-    if (h.length === 1) {
-      var xy = pts[0].split(",");
-      svg("circle", { cx: xy[0], cy: xy[1], r: 2, fill: color }, s);
-      return s;
-    }
-    svg("polygon", { points: "0,36 " + pts.join(" ") + " 100,36", fill: color, "fill-opacity": 0.1 }, s);
-    svg("polyline", { points: pts.join(" "), fill: "none", stroke: color, "stroke-width": 1.6, "vector-effect": "non-scaling-stroke" }, s);
-    return s;
-  }
-
-  safe("models", function () {
-    var grid = $("modelGrid");
-    models.forEach(function (m) {
-      var r = R[m.id], s = S[m.id];
-      var card = document.createElement("article");
-      card.className = "model-card";
-      card.style.setProperty("--c", m.color);
-      card.appendChild(gpuCard(m, r));
-      var rate = s.hasLog
-        ? s.passes + "/" + s.attempts + " passed (" + pct(s.attempts ? (s.passes / s.attempts) * 100 : null) + ")"
-        : (latestRate(m.id) != null ? pct(latestRate(m.id)) + " latest" : "no history yet");
-      var body = document.createElement("div");
-      body.innerHTML =
-        "<h3>" + esc(m.name) + (SAMPLE ? ' <span class="tag-sample">SAMPLE</span>' : "") + '</h3><div class="vendor">' + esc(m.vendor || "") + "</div>" +
-        '<div style="margin-top:10px">' +
-        '<div class="kv"><span>Pass rate</span><span>' + esc(rate) + "</span></div>" +
-        '<div class="kv"><span>Today</span><span style="color:' + (r.pass ? "var(--pass)" : "var(--fail)") + '">' + (r.pass ? "Pass" : r.void ? "Void (API error)" : (r.answer == null ? "No answer" : "Fail")) + "</span></div>" +
-        '<div class="kv"><span>Avg cost / run</span><span>' + (s.avgCost == null ? "n/a" : usd(s.avgCost)) + "</span></div>" +
-        '<div class="kv"><span>Model ID</span><span>' + esc(m.modelId || "n/a") + "</span></div>" +
-        '<div class="kv"><span>Endpoint</span><span>' + esc(m.provider || "n/a") + "</span></div>" +
-        '<div class="kv"><span>Settings</span><span>' + esc(m.params || "n/a") + "</span></div>" +
-        "</div>";
-      card.appendChild(body);
-      card.appendChild(spark(m.id, m.color));
-      var weak = document.createElement("p");
-      weak.className = "weak";
-      weak.innerHTML = "<b>Typical failure</b>" + esc(m.failure || "Not enough data yet");
-      card.appendChild(weak);
-      grid.appendChild(card);
-    });
-  });
-
-  // ---------- fails ----------
-  function failChip() {
-    return '<svg class="fail-chip" viewBox="0 0 54 54" aria-hidden="true">' +
-      '<g stroke="#3a4756" stroke-width="2">' +
-      [14, 22, 30, 38].map(function (p) { return '<path d="M' + p + ' 3v6M' + p + ' 45v6M3 ' + p + 'h6M45 ' + p + 'h6"/>'; }).join("") + "</g>" +
-      '<rect x="9" y="9" width="36" height="36" rx="4" fill="#111821" stroke="#2a3542" stroke-width="1.4"/>' +
-      '<rect x="17" y="17" width="20" height="20" rx="2" fill="#0b0f15" stroke="#3a1a18"/>' +
-      '<circle cx="30" cy="24" r="15" fill="url(#arcScorch)"/>' +
-      '<path d="M22 31l4-5 3 3 5-7" fill="none" stroke="#ffb3a0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>' +
-      "</svg>";
-  }
-  safe("fails", function () {
-    var wall = $("failWall");
-    if (!fails.length) { wall.innerHTML = '<p class="muted">No fails recorded yet.</p>'; return; }
-    wall.innerHTML = fails.map(function (x) {
-      var m = M[x.model];
-      var day = Math.round(num(x.day, 0));
-      var code = "FAULT 0x" + (day.toString(16).toUpperCase().padStart(2, "0")) + " · day " + day;
-      var d = deltaOf(x.answer, x.gt);
-      var loss = x.answer == null ? "no answer" : (d != null ? fmtDelta(d) : (x.loss || "invalid"));
-      var rule = x.rule || (x.answer == null ? "no answer" : "outside threshold");
-      var facts = isNum(x.gt) ? "best " + x.gt + " " + esc(x.unit || "") + (isNum(x.answer) ? " · answered " + x.answer + " " + esc(x.unit || "") : "") : "";
-      var link = "";
-      if (day === DAY && R[x.model]) link = '<button type="button" data-trace="' + esc(x.model) + '">Open trace</button>';
-      else if (runUrl(day)) link = '<a href="' + esc(runUrl(day)) + '" target="_blank" rel="noopener">Run log</a>';
-      return '<article class="fail-card">' + failChip() +
-        '<div class="fault-code"><span class="led-f" aria-hidden="true"></span>' + esc(code) + (SAMPLE ? '<span class="tag-sample">SAMPLE</span>' : "") + "</div>" +
-        '<div class="fail-top"><span>' + esc(x.category || D.category || "") + "</span><span>rule: " + esc(rule) + "</span></div>" +
-        "<h3>" + esc(x.title || "") + '</h3><div class="who"><span class="dot" style="background:' + m.color + '" aria-hidden="true"></span>' + esc(m.name) + '<span class="loss">' + esc(loss) + "</span></div>" +
-        (facts || link ? '<p class="facts">' + facts + (facts && link ? " · " : "") + link + "</p>" : "") +
-        "</article>";
-    }).join("");
-    wall.addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-trace]");
-      if (!b) return;
-      selectTrace(b.getAttribute("data-trace"));
-      $("trace").scrollIntoView({ behavior: RM ? "auto" : "smooth" });
-      var tab = document.querySelector('.trace-tab[aria-selected="true"]');
-      if (tab) tab.focus({ preventScroll: true });
-    });
-  });
-
-  // ---------- motherboard pipeline ----------
-  safe("motherboard", function () {
-    var s = $("mbSvg");
-    var N = Math.max(results.length, 1);
-    svg("rect", { x: 4, y: 4, width: 1092, height: 292, rx: 14, class: "mb-pcb" }, s);
-    // decorative inner-layer traces
-    ["M20 270 H240 l14 -14 H560", "M600 280 H900 l10 -10 H1080", "M20 60 H120 l12 -12 H240", "M720 40 H760 l10 10 H900"].forEach(function (d) { svg("path", { d: d, class: "mb-deco" }, s); });
-    [[24, 24], [1076, 24], [24, 276], [1076, 276]].forEach(function (p) { svg("circle", { cx: p[0], cy: p[1], r: 7, class: "mb-hole" }, s); });
-    text(s, { x: 44, y: 30, class: "mb-silk" }, "ARC-MB1 · RUN PIPELINE · REV A");
-    if (SAMPLE) text(s, { x: 1056, y: 30, "text-anchor": "end", class: "wm" }, "SAMPLE DATA");
-
-    var buses = svg("g", {}, s);
-    // 01 task: M.2 NVMe stick
-    svg("rect", { x: 34, y: 124, width: 14, height: 52, rx: 2, class: "mb-socket" }, s);
-    svg("rect", { x: 44, y: 130, width: 170, height: 40, rx: 3, class: "mb-ssd" }, s);
-    for (var gf = 0; gf < 7; gf++) svg("rect", { x: 44, y: 133 + gf * 5, width: 6, height: 3, class: "hw-gold" }, s);
-    svg("rect", { x: 60, y: 138, width: 30, height: 24, rx: 2, class: "mb-nand" }, s);
-    svg("rect", { x: 98, y: 136, width: 46, height: 28, rx: 2, class: "mb-nand" }, s);
-    svg("rect", { x: 152, y: 136, width: 46, height: 28, rx: 2, class: "mb-nand" }, s);
-    svg("circle", { cx: 222, cy: 150, r: 5, class: "mb-hole" }, s);
-    text(s, { x: 121, y: 154, "text-anchor": "middle", class: "mb-lcd-dim" }, "TASK");
-    text(s, { x: 44, y: 120, class: "mb-silk" }, "M.2 · TASK.JSON");
-
-    // 02 models: PCIe x16 slots each holding a mini card
-    var slotX = 290, slotW = 220, top = 46, avail = 216;
-    var pitch = Math.min(48, avail / N), cardH = Math.min(30, pitch - 12);
-    var slotY = [];
-    text(s, { x: slotX, y: top - 10, class: "mb-silk" }, "PCIE X16 · " + results.length + " MODELS");
-    results.forEach(function (r, i) {
-      var m = M[r.model], y = top + i * pitch;
-      var sy = y + cardH + 1;
-      slotY.push(y + cardH / 2);
-      svg("rect", { x: slotX, y: sy, width: slotW, height: 7, rx: 1.5, class: "mb-slot" }, s);
-      svg("rect", { x: slotX + slotW - 10, y: sy - 1, width: 10, height: 9, rx: 1.5, class: "mb-latch" }, s);
-      var g = svg("g", {}, s);
-      g.style.setProperty("--c", m.color);
-      svg("rect", { x: slotX + 6, y: y, width: slotW - 22, height: cardH, rx: 3, fill: "url(#arcShroud)", class: "hw-shroud" }, g);
-      svg("rect", { x: slotX + 6, y: y, width: 3, height: cardH, fill: m.color }, g);
-      svg("line", { x1: slotX + 14, y1: y + 2.5, x2: slotX + slotW - 22, y2: y + 2.5, stroke: m.color, "stroke-width": 1.2, opacity: 0.7 }, g);
-      var fr = Math.max(5, cardH / 2 - 3);
-      [slotX + 120, slotX + 120 + fr * 2 + 8].forEach(function (fx) {
-        svg("circle", { cx: fx, cy: y + cardH / 2, r: fr, class: "hw-fan-ring" }, g);
-        for (var b = 0; b < 5; b++) {
-          var ang = b * 72;
-          svg("path", { d: "M" + fx + " " + (y + cardH / 2) + " m" + P(2, ang) + " q" + P(fr * 0.5, ang + 40) + " " + P(fr - 2, ang + 20), fill: "none", stroke: "#3d4a59", "stroke-width": 1.4 }, g);
+      var col = compact ? k % perRow : k, TOP = 40 + (compact ? Math.floor(k / perRow) * ROWH : 0);
+      var bx = X0 + col * (SW + GAP), m = MODELS[k];
+      var g = '<g fill="none" stroke="#2b2723" stroke-width="1.3">';
+      g += '<rect x="' + bx + '" y="' + TOP + '" width="' + SW + '" height="' + BH + '" fill="#f8f5ee"/>';
+      if (m) {
+        var tp = types.map[m.provider || "Provider not recorded"];
+        g += '<circle cx="' + (bx + SW / 2) + '" cy="' + (TOP + 11) + '" r="5"/><path d="M' + (bx + SW / 2 - 3) + " " + (TOP + 8) + "l6 6M" + (bx + SW / 2 + 3) + " " + (TOP + 8) + 'l-6 6" stroke-width="1"/>';
+        g += '<rect x="' + (bx + 7) + '" y="' + (TOP + 22) + '" width="' + (SW - 14) + '" height="24" fill="#e6dfd0"/>';
+        var vy = TOP + 58;
+        if (tp === "a") {
+          for (var r = 0; r < 8; r++) for (var c = 0; c < 3; c++) g += '<circle cx="' + (bx + 17 + c * 15) + '" cy="' + (vy + 6 + r * 14) + '" r="4.2"/>';
+        } else if (tp === "b") {
+          for (var r2 = 0; r2 < 9; r2++) g += '<rect x="' + (bx + 9) + '" y="' + (vy + r2 * 12.5) + '" width="' + (SW - 18) + '" height="5.5" rx="2.75"/>';
+        } else if (tp === "c") {
+          for (var c3 = 0; c3 < 5; c3++) g += '<rect x="' + (bx + 9 + c3 * 10) + '" y="' + vy + '" width="5" height="106" rx="2.5"/>';
+        } else {
+          for (var r4 = 0; r4 < 8; r4++) for (var c4 = 0; c4 < 3; c4++) g += '<circle cx="' + (bx + 15 + c4 * 15 + (r4 % 2 ? 7 : 0)) + '" cy="' + (vy + 6 + r4 * 14) + '" r="' + (c4 === 2 && r4 % 2 ? 0 : 4.2) + '"/>';
         }
-        svg("circle", { cx: fx, cy: y + cardH / 2, r: 2, fill: m.color }, g);
-      });
-      text(g, { x: slotX + 16, y: y + cardH / 2 + 4, class: "mb-lcd-dim" }, String(m.name).toUpperCase());
-      svg("circle", { cx: slotX + slotW - 24, cy: y + cardH / 2, r: 2.4, fill: r.pass ? "var(--pass)" : "var(--fail)" }, g);
-      // NVMe -> slot bus
-      var d = ortho(214, 150, 250, y + cardH / 2, slotX + 6, 5);
-      svg("path", { d: d, class: "mb-bus" }, buses);
+        g += '<rect x="' + (bx + 12) + '" y="' + (TOP + 172) + '" width="16" height="10" rx="1.5"/><rect x="' + (bx + 36) + '" y="' + (TOP + 172) + '" width="16" height="10" rx="1.5"/>';
+        g += '<circle cx="' + (bx + SW / 2) + '" cy="' + (TOP + 194) + '" r="3.5"/>';
+        g += "</g>";
+        var nm = String(m.name).toUpperCase().slice(0, 10);
+        var nfs = +(fs.name * Math.min(1, 8 / Math.max(1, nm.length))).toFixed(1);
+        g += '<text x="' + (bx + SW / 2) + '" y="' + (TOP + 40) + '" text-anchor="middle" ' + FONT + ' font-weight="700" font-size="' + fs.ch + '" fill="#2b2723">' + chNo(m) + "</text>";
+        g += '<text x="' + (bx + SW / 2) + '" y="' + (TOP + BH + 36) + '" text-anchor="middle" ' + FONT + ' font-weight="600" font-size="' + nfs + '" fill="#2b2723">' + esc(nm) + "</text>";
+        g += '<text x="' + (bx + SW / 2) + '" y="' + (TOP + BH + 55) + '" text-anchor="middle" ' + FONT + ' font-weight="500" font-size="' + fs.type + '" fill="#554e44">TYPE ' + tp.toUpperCase() + "</text>";
+      } else {
+        g += '<circle cx="' + (bx + SW / 2) + '" cy="' + (TOP + 11) + '" r="5"/><circle cx="' + (bx + SW / 2) + '" cy="' + (TOP + BH - 11) + '" r="5"/>';
+        g += "</g>";
+        g += '<text transform="translate(' + (bx + SW / 2 + 5) + " " + (TOP + BH / 2) + ') rotate(-90)" text-anchor="middle" ' + FONT + ' font-weight="600" font-size="14" letter-spacing="1.5" fill="#2b2723">NO MODULE FITTED</text>';
+        g += '<text x="' + (bx + SW / 2) + '" y="' + (TOP + BH + 36) + '" text-anchor="middle" ' + FONT + ' font-weight="700" font-size="14" fill="#2b2723">SLOT ' + (k + 1) + "</text>";
+        g += '<text x="' + (bx + SW / 2) + '" y="' + (TOP + BH + 55) + '" text-anchor="middle" ' + FONT + ' font-weight="500" font-size="13" fill="#554e44">BLANK</text>';
+      }
+      o.push(g);
+    }
+    if (!compact) {
+      // mains inlet, fuse, switch and the serial label
+      var serial = (A.date || "").replace(/-/g, "") || "00000000";
+      o.push('<g fill="none" stroke="#2b2723" stroke-width="1.4">' +
+        '<path d="M' + (px + 22) + " 70h60l12 14v34h-84v-34z" + '" fill="#f8f5ee"/>' +
+        '<rect x="' + (px + 36) + '" y="92" width="6" height="16" fill="#2b2723"/><rect x="' + (px + 51) + '" y="84" width="6" height="16" fill="#2b2723"/><rect x="' + (px + 66) + '" y="92" width="6" height="16" fill="#2b2723"/>' +
+        '<circle cx="' + (px + 146) + '" cy="94" r="19" fill="#f8f5ee"/><circle cx="' + (px + 146) + '" cy="94" r="12"/><path d="M' + (px + 138) + " 94h16" + '" stroke-width="2.4"/>' +
+        '<rect x="' + (px + 30) + '" y="146" width="34" height="48" rx="3" fill="#f8f5ee"/><path d="M' + (px + 34) + " 170h26M" + (px + 34) + " 150l26 18" + '" stroke-width="1.1"/>' +
+        '<rect x="' + (px + 92) + '" y="150" width="88" height="44" fill="#f8f5ee"/>' +
+        '<path d="M' + (px + 98) + " 182h76" + '" stroke-width="1"/>' +
+        "</g>");
+      o.push('<g ' + FONT + ' fill="#2b2723" font-weight="600" font-size="13">' +
+        '<text x="' + (px + 58) + '" y="138" text-anchor="middle">MAINS</text>' +
+        '<text x="' + (px + 146) + '" y="132" text-anchor="middle">FUSE</text>' +
+        '<text x="' + (px + 47) + '" y="212" text-anchor="middle">I / O</text>' +
+        '<text x="' + (px + 98) + '" y="167" font-size="12">SER. ARC6060</text>' +
+        '<text x="' + (px + 98) + '" y="178" font-size="12" font-family="Overpass Mono, monospace" font-weight="400">' + esc(serial) + "</text>" +
+        "</g>");
+    }
+    var label = "Rear of the compute chassis: " + n + " of " + slots + " slots fitted" +
+      (n ? ". " + MODELS.map(function (m) { return chNo(m) + " " + m.name + ", type " + String(types.map[m.provider || "Provider not recorded"]).toUpperCase(); }).join("; ") : "") + ".";
+    return '<svg viewBox="0 0 ' + Wd + " " + Hd + '" role="img" aria-label="' + esc(label) + '">' + o.join("") + "</svg>";
+  }
+  var rear = { key: null, types: null };
+  function drawRear() {
+    var host = $("rear-art");
+    if (!host || !rear.types) return;
+    var w = Math.floor(host.clientWidth);
+    if (w < 40) return;
+    var per = rearLayout(w), key = per == null ? "full" : "c" + per;
+    if (key === rear.key) return;
+    rear.key = key;
+    host.innerHTML = rearSvg(rear.types, per);
+  }
+  // The runner's "Most often: <rule> (n of m fails)" picks one rule even when two tie. While the
+  // fault list is complete (the runner sends at most 24), a tie prints as "Mixed" with the counts.
+  function failureText(m) {
+    var fl = A.fails || [];
+    if (fl.length >= 24) return m.failure;
+    var counts = {}, total = 0;
+    fl.forEach(function (f) {
+      if (f.model !== m.id) return;
+      counts[f.rule] = (counts[f.rule] || 0) + 1;
+      total++;
     });
+    if (total < 2) return m.failure;
+    var rules = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    if (rules.length > 1 && counts[rules[0]] === counts[rules[1]]) {
+      return "Mixed: " + rules.map(function (k) { return counts[k] + " " + k; }).join(", ") + " (" + total + " fails)";
+    }
+    return m.failure;
+  }
+  var rearRaf = 0;
+  function renderModels() {
+    var types = providerTypes();
+    rear.types = types;
+    drawRear();
+    var rh = $("rear-art");
+    // redraw on the next frame: redrawing inside the observer changes the box it watches
+    if (rh && window.ResizeObserver) {
+      new ResizeObserver(function () {
+        if (rearRaf) return;
+        rearRaf = requestAnimationFrame(function () { rearRaf = 0; drawRear(); });
+      }).observe(rh);
+    }
+    if (!MODELS.length) {
+      $("types").innerHTML = "<p>No modules fitted.</p>";
+    } else {
+      $("types").innerHTML = types.order.map(function (prov) {
+        var tp = types.map[prov];
+        var fitted = MODELS.filter(function (m) { return (m.provider || "Provider not recorded") === prov; })
+          .map(function (m) { return chNo(m) + " " + m.name; });
+        return '<figure class="type"><svg viewBox="0 0 420 180" aria-hidden="true" focusable="false"><use href="#mod-' + tp + '"/></svg>' +
+          "<figcaption><p><b>Type " + tp.toUpperCase() + "</b>" + esc(prov) + ". Fitted in " + esc(fitted.join(", ")) + ".</p></figcaption></figure>";
+      }).join("");
+    }
+    var rows = $("reg-rows");
+    rows.innerHTML = MODELS.length ? MODELS.map(function (m) {
+      var s = STAND[m.id];
+      var rate = s ? esc(s.rateText) + " (" + s.passes + "/" + s.attempts + ")" : "n/a";
+      return '<tr role="row"><td role="cell" class="rg-ch rg-c1">' + chNo(m) + "</td>" +
+        '<td role="cell" class="rg-c2"><span class="rg-nm">' + esc(m.name) + '</span><span class="rg-vd">' + esc(m.vendor || "Vendor not recorded") + "</span></td>" +
+        '<td role="cell" class="mono"><span class="ml" aria-hidden="true">ID </span>' + esc(m.modelId || "n/a") + "</td>" +
+        '<td role="cell"><span class="ml" aria-hidden="true">Provider </span>' + esc(m.provider || "n/a") + "</td>" +
+        '<td role="cell"><span class="ml" aria-hidden="true">Params </span>' + esc(m.params || "n/a") + "</td>" +
+        '<td role="cell" class="num"><span class="ml" aria-hidden="true">Pass rate </span>' + rate + "</td>" +
+        '<td role="cell" class="rg-fail"><span class="ml" aria-hidden="true">Typical failure </span>' + esc(failureText(m)) + "</td></tr>";
+    }).join("") : '<tr role="row"><td role="cell" colspan="7">No modules fitted.</td></tr>';
+  }
 
-    // 03 tools: NIC / switch chip with RJ45 jacks
-    var nx = 620, ny = 112, ns = 104;
-    for (var j = 0; j < 3; j++) {
-      var jx = 606 + j * 46;
-      svg("rect", { x: jx, y: 26, width: 38, height: 34, rx: 2, class: "mb-jack" }, s);
-      svg("path", { d: "M" + (jx + 7) + " 34 h24 v14 h-5 v5 h-14 v-5 h-5 z", class: "mb-jack-in" }, s);
-      svg("rect", { x: jx + 3, y: 28, width: 6, height: 3, class: j === 1 ? "mb-led-a" : "mb-led-g" }, s);
-      svg("path", { d: "M" + (jx + 19) + " 60 V" + ny, class: "mb-bus" }, buses);
+  // ------------------------------------------------------------------ fault log
+  var FL_KEEP = 2;
+  function renderFaults() {
+    var host = $("faultlog");
+    var fails = A.fails || [];
+    // the runner sends the newest 24 fails; the daily log counts all of them
+    var logged = 0;
+    MODELS.forEach(function (m) { var s = A.series[m.id]; if (s && s.hasLog) logged += s.fails || 0; });
+    var cut = logged > fails.length;
+    setSeg($("fl-seg"), pad(fails.length, 2), 18, "");
+    $("fl-count").textContent = !fails.length ? "No entries" : cut ? "Newest " + fails.length + " of " + logged + " fails" : plural(fails.length, "entry", "entries") + ", newest first";
+    var body;
+    if (!fails.length) {
+      body = '<p class="fl-empty">NO FAULTS LOGGED.</p>';
+    } else {
+      // newest first; under 760px only the newest FL_KEEP entries show until the log is opened
+      body = '<ol class="fl" id="fl-list">' + fails.map(function (f, i) {
+        var m = modelOf(f.model);
+        var ev = f.evidencePath ? (f.evidenceUrl ? '<a href="' + esc(f.evidenceUrl) + '" rel="noopener">' + esc(f.evidencePath) + "</a>" : esc(f.evidencePath)) : "";
+        var date = A.runDate(f.day);
+        return '<li class="fl-e' + (i >= FL_KEEP ? " fl-old" : "") + '">' +
+          '<p class="fl-day">DAY ' + pad(f.day, 2) + (date ? "<small>" + esc(date) + "</small>" : "") + "</p>" +
+          '<p class="fl-1"><span class="fl-ch">' + chNo(m) + " " + esc(String(f.name).toUpperCase()) + '</span><span class="fl-rule">RULE: ' + esc(String(f.rule).toUpperCase()) + "</span><span>" + esc(f.category) + "</span></p>" +
+          '<p class="fl-title">' + esc(fixTitle(f.title) || "Fail") + "</p>" +
+          '<p class="fl-nums">GT&nbsp;<b>' + esc(f.gtText) + "</b>&nbsp;/ ANSWER&nbsp;<b>" + esc(f.answerText) + (f.answer != null && f.unit ? " " + esc(f.unit) : "") + "</b>&nbsp;/ DELTA&nbsp;<b>" + esc(f.loss) + "</b></p>" +
+          '<p class="fl-links">' + (ev ? "<span>Evidence " + ev + "</span>" : "") +
+            (f.isToday ? '<button type="button" class="fl-trace" data-model="' + esc(f.model) + '">Print today\'s trace</button>' : "") + "</p>" +
+          "</li>";
+      }).join("") + "</ol>" +
+        (fails.length > FL_KEEP ? '<p class="fl-more">' + foldButton(plural(fails.length - FL_KEEP, "older entry", "older entries"), "fl-list", "fold-line") + "</p>" : "");
     }
-    for (var pn = 0; pn < 12; pn++) {
-      var pp = nx + 8 + pn * 8;
-      svg("rect", { x: pp, y: ny - 5, width: 4, height: 5, class: "mb-pin" }, s);
-      svg("rect", { x: pp, y: ny + ns, width: 4, height: 5, class: "mb-pin" }, s);
-      svg("rect", { x: nx - 5, y: ny + 8 + pn * 8, width: 5, height: 4, class: "mb-pin" }, s);
-      svg("rect", { x: nx + ns, y: ny + 8 + pn * 8, width: 5, height: 4, class: "mb-pin" }, s);
-    }
-    svg("rect", { x: nx, y: ny, width: ns, height: ns, rx: 4, class: "mb-chip" }, s);
-    svg("rect", { x: nx + 22, y: ny + 22, width: ns - 44, height: ns - 44, rx: 2, class: "mb-die" }, s);
-    text(s, { x: nx + ns / 2, y: ny + ns / 2 - 2, "text-anchor": "middle", class: "mb-silk-big" }, "NET");
-    text(s, { x: nx + ns / 2, y: ny + ns / 2 + 14, "text-anchor": "middle", class: "mb-silk" }, (D.today.tools || []).length + " TOOLS");
-    text(s, { x: nx, y: ny + ns + 24, class: "mb-silk" }, "TOOLS · FROZEN @ " + SLOT_LABEL.toUpperCase());
-    // slot -> NIC fan-in (non-crossing lanes)
-    var entries = results.map(function (r, i) { return ny + 14 + i * ((ns - 28) / Math.max(N - 1, 1)); });
-    var ln = lanes(slotY, entries, false);
-    var fanIn = [];
-    results.forEach(function (r, i) {
-      var d = ortho(slotX + slotW - 16, slotY[i], 546 + ln[i] * 12, entries[i], nx - 5, 5);
-      svg("path", { d: d, class: "mb-bus" }, buses);
-      fanIn.push(d);
+    host.innerHTML = '<div class="ff-head"><span>ARC-6060 FAULT LOG</span><span>' + esc(A.date || "") + "</span></div>" + body +
+      '<p class="ff-end">Voids (provider errors before the tool-call limit) are not listed. A provider error on the final answer turn counts as no answer and is listed.' +
+      (cut ? " Older fails are in the run files." : "") + "</p>";
+    host.addEventListener("click", function (e) {
+      var b = e.target.closest(".fl-trace");
+      if (b) selectChannel(b.getAttribute("data-model"), { feed: true, scroll: true, focus: e.detail === 0, hash: true });
+      var fb = e.target.closest(".fold-btn");
+      if (fb) toggleFold(fb, host);
     });
+  }
 
-    // 04 check: secure element with padlock die marking
-    var ex = 790, ey = 124, es = 80;
-    for (var q = 0; q < 8; q++) {
-      svg("rect", { x: ex + 8 + q * 9, y: ey - 5, width: 4, height: 5, class: "mb-pin" }, s);
-      svg("rect", { x: ex + 8 + q * 9, y: ey + es, width: 4, height: 5, class: "mb-pin" }, s);
+  // ------------------------------------------------------------------ section 4: manual
+  // The roadmap marks phases by day number. Practice runs keep repeating the swap tasks after day 15,
+  // so while a practice run's category names a phase that does not cover today's day, that phase is
+  // the one shown as running, and the schedule leaves out the live phase and day counts.
+  function programView() {
+    var R = A.roadmap || { phases: [] };
+    var phases = R.phases || [];
+    var cat = String(A.category || "").replace(/^\s+|\s+$/g, "").toLowerCase(), cp = null;
+    phases.forEach(function (p) { if (!cp && cat && String(p.name || "").replace(/^\s+|\s+$/g, "").toLowerCase() === cat) cp = p; });
+    if (!A.sample || !cp || cp.now) {
+      return {
+        R: R, repeat: false,
+        cur: R.currentIndex >= 0 ? R.currentIndex : (R.next ? R.next.index : phases.length - 1),
+        status: function (p) { return p.status; }
+      };
     }
-    svg("rect", { x: ex, y: ey, width: es, height: es, rx: 4, class: "mb-chip" }, s);
-    svg("rect", { x: ex + 26, y: ey + 36, width: 28, height: 22, rx: 3, class: "mb-lock", fill: "none" }, s);
-    svg("path", { d: "M" + (ex + 32) + " " + (ey + 36) + " v-6 a8 8 0 0 1 16 0 v6", class: "mb-lock" }, s);
-    svg("circle", { cx: ex + 40, cy: ey + 46, r: 2, fill: "var(--pass)" }, s);
-    text(s, { x: ex, y: ey + es + 24, class: "mb-silk" }, "CHECK · SE");
-    var d1 = "M" + (nx + ns + 5) + " 158 H" + ex, d2 = "M" + (nx + ns + 5) + " 172 H" + ex;
-    svg("path", { d: d1, class: "mb-bus" }, buses);
-    svg("path", { d: d2, class: "mb-bus" }, buses);
+    return {
+      R: R, repeat: true, cp: cp, cur: cp.index,
+      status: function (p) { return p.index < cp.index ? "done" : p.index === cp.index ? "now" : "next"; }
+    };
+  }
+  function dialSvg(view) {
+    var P = A.roadmap.phases || [];
+    var n = P.length;
+    if (!n) return "";
+    var cur = view.cur;
+    var cx = 110, cy = 104;
+    var sweep = n === 1 ? 0 : Math.min(250, 70 * (n - 1));
+    function ang(i) { return n === 1 ? 0 : -sweep / 2 + (sweep * i) / (n - 1); }
+    function pt(r, deg) { var t = (deg * Math.PI) / 180; return [cx + r * Math.sin(t), cy - r * Math.cos(t)]; }
+    var o = [];
+    o.push('<circle cx="' + cx + '" cy="' + cy + '" r="66" fill="#e6dfd0" stroke="#2b2723" stroke-width="1.5"/>');
+    for (var i = 0; i < n; i++) {
+      var p1 = pt(68, ang(i)), p2 = pt(80, ang(i)), pl = pt(93, ang(i));
+      var on = i === cur;
+      o.push('<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="#2b2723" stroke-width="' + (on ? 3 : 1.6) + '"/>');
+      o.push('<text x="' + pl[0].toFixed(1) + '" y="' + (pl[1] + 6).toFixed(1) + '" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="' + (on ? 19 : 16) + '" fill="' + (on ? "#8a2a14" : "#2b2723") + '">' + (i + 1) + "</text>");
+    }
+    for (var k = 0; k < 48; k++) {
+      var q1 = pt(44, k * 7.5), q2 = pt(50, k * 7.5);
+      o.push('<line x1="' + q1[0].toFixed(1) + '" y1="' + q1[1].toFixed(1) + '" x2="' + q2[0].toFixed(1) + '" y2="' + q2[1].toFixed(1) + '" stroke="#57504a" stroke-width="2.4"/>');
+    }
+    o.push('<circle cx="' + cx + '" cy="' + cy + '" r="50" fill="none" stroke="#141210" stroke-width="1.2"/>');
+    o.push('<circle cx="' + cx + '" cy="' + cy + '" r="44" fill="#2b2723"/>');
+    o.push('<circle cx="' + cx + '" cy="' + cy + '" r="34" fill="#3e3832"/>');
+    var t1 = pt(10, ang(cur)), t2 = pt(41, ang(cur));
+    o.push('<line x1="' + t1[0].toFixed(1) + '" y1="' + t1[1].toFixed(1) + '" x2="' + t2[0].toFixed(1) + '" y2="' + t2[1].toFixed(1) + '" stroke="#efe8d8" stroke-width="4.5" stroke-linecap="round"/>');
+    o.push('<text x="' + cx + '" y="' + (cy + 92) + '" text-anchor="middle" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-weight="600" font-size="13" letter-spacing="2" fill="#2b2723">PROGRAM</text>');
+    return '<svg viewBox="0 0 220 204" aria-hidden="true" focusable="false">' + o.join("") + "</svg>";
+  }
+  function renderManual() {
+    var unit = A.UNIT || "units of the output token";
+    var calls = $("flow-calls");
+    if (calls) calls.textContent = "≤" + A.maxSteps + " calls";
+    // the runner reads the slot first, then fetches the quotes one after another, so each quote is
+    // from a slot just after the recorded one
+    $("m-freeze").textContent = "Before any model runs, the runner reads a finalized Solana slot and snapshots every quote the tools can return: full aggregator routing, direct routes only, and one quote per listed DEX. Ground truth is the highest output among those frozen quotes." +
+      (A.GT != null && A.SLOT != null ? " Today: " + A.gtText + ", quoted right after " + A.SLOT_LABEL.toLowerCase() + " " + A.SLOT + "." : "");
+    var tools = (A.task.tools || []).slice();
+    if (tools.indexOf("submit_answer") < 0) tools.push("submit_answer");
+    $("m-tools").textContent = "Every model gets the same system prompt, the same task prompt and the same tools (" + tools.join(", ") + "). The tools answer only from the snapshot. A call with any other arguments returns a logged error, so price movement during the run cannot change a score.";
+    // the output cap is set in runner/config.json (maxTokens) and recorded in METHODOLOGY.md
+    $("m-limits").textContent = "One channel per model. Temperature 0 and an output cap of 4096 tokens (2048 on Groq); provider defaults otherwise. At most " + A.maxSteps + " tool calls. After the last one the model gets one final turn in which the only tool is submit_answer.";
+    $("m-score").textContent = "Compares the single number the model submits, in whole " + unit + ", with the ground truth and sets the verdict.";
+    var ep = A.evidencePath(A.day);
+    $("m-evidence").textContent = "The snapshot, every message and the raw API responses of every model are committed as one run file per day" + (ep ? ", today " + ep : "") + ".";
+    $("m-pass").textContent = "Pass when −" + A.THR + " ≤ delta ≤ 0, which means at most " + A.THR + "% (" + A.thrBps + " bps) below the ground truth. " +
+      "An answer above the ground truth fails, because no frozen route offered that output. No answer is a fail. " +
+      "Both limits allow a rounding margin of 1e-9 percent.";
+    $("m-limit-sample").textContent = N && A.noisePts != null
+      ? "Sample sizes are small: " + plural(N, "day", "days") + " so far. " + noiseText()
+      : "There is no history yet, so no rate can be compared.";
 
-    // 05 score: BMC + LCD readout
-    var lx = 924, ly = 96;
-    svg("rect", { x: lx, y: ly, width: 150, height: 108, rx: 6, class: "mb-chip" }, s);
-    svg("rect", { x: lx + 10, y: ly + 10, width: 130, height: 70, rx: 3, fill: "url(#arcLcd)", class: "mb-lcd" }, s);
-    text(s, { x: lx + 18, y: ly + 28, class: "mb-lcd-dim" }, "SCORE · DAY " + DAY);
-    text(s, { x: lx + 18, y: ly + 50, class: "mb-lcd-text" }, "PASS " + passCount + "/" + results.length);
-    text(s, { x: lx + 18, y: ly + 70, class: "mb-lcd-text" }, "THR " + THR + "%");
-    svg("circle", { cx: lx + 18, cy: ly + 94, r: 3, class: "led ok" }, s);
-    svg("circle", { cx: lx + 30, cy: ly + 94, r: 3, class: "led-dim" }, s);
-    text(s, { x: lx + 42, y: ly + 97, class: "mb-silk" }, "BMC");
-    var d3 = "M" + (ex + es) + " 150 H" + lx, d4 = "M" + (ex + es) + " 164 H" + lx;
-    svg("path", { d: d3, class: "mb-bus" }, buses);
-    svg("path", { d: d4, class: "mb-bus" }, buses);
+    var refs = [];
+    function ref(label, url, path) {
+      return "<li>" + (url ? '<a href="' + esc(url) + '" rel="noopener">' + esc(label) + "</a>" : esc(label)) + (path ? ' <span class="path">' + esc(path) + "</span>" : "") + "</li>";
+    }
+    refs.push(ref("Methodology", A.methodologyUrl, "METHODOLOGY.md"));
+    if (ep) refs.push(ref("Today's evidence file", A.todayEvidenceUrl, ep));
+    refs.push(ref("All evidence files", A.evidenceFolderUrl, "runs/" + A.mode + "/"));
+    if (A.repoUrl) refs.push(ref("Runner source", A.repoUrl + "/blob/main/runner/run.py", "runner/run.py"));
+    $("m-links").innerHTML = refs.join("");
 
-    // packet dots on the buses
-    var pk = svg("g", {}, s);
-    fanIn.forEach(function (d, i) { packets(pk, d, "mb-packet", 2.6 + i * 0.25, 1, i * 0.3); });
-    [d1, d2, d3, d4].forEach(function (d, i) { packets(pk, d, "mb-packet", 1.6 + i * 0.2, 1, i * 0.4); });
-    applyZone($("mbZone"));
-  });
+    // program schedule: Now, then Next for the first upcoming phase, Planned for the rest
+    var view = programView(), R = view.R;
+    $("dial").innerHTML = dialSvg(view);
+    var phases = R.phases || [];
+    var firstNext = null;
+    phases.forEach(function (p) { if (view.status(p) === "next" && (firstNext == null || (p.from != null && phases[firstNext].from != null && p.from < phases[firstNext].from))) firstNext = p.index; });
+    $("phases").innerHTML = phases.length ? phases.map(function (p) {
+      var range = p.from != null && p.to != null ? "days " + p.from + "-" + p.to : "";
+      var ps = view.status(p);
+      var st = ps === "now" ? (view.repeat ? "Now, in practice" : "Now") : ps === "done" ? "Done" : p.index === firstNext ? "Next" : "Planned";
+      // the name is one box, so a narrow line wraps before the day range rather than inside the name
+      return '<li class="phase is-' + esc(ps) + '"><span class="phase-no">' + (p.index + 1) + "</span>" +
+        '<span class="phase-name"><span class="pn">' + esc(p.name || "Phase " + (p.index + 1)) + "</span>" + (range ? "<small>" + esc(range) + "</small>" : "") + '<span class="phase-st">' + st + "</span></span>" +
+        (p.desc ? '<p class="phase-desc">' + esc(p.desc) + "</p>" : "") +
+        (p.verify ? '<p class="phase-verify">Checked by: ' + esc(p.verify) + "</p>" : "") + "</li>";
+    }).join("") : "<li>No program published yet.</li>";
 
-  // ---------- roadmap ----------
-  safe("roadmap", function () {
-    $("roadDay").textContent = "Day " + DAY + " of " + TOTAL;
-    $("roadFill").style.width = (DAY / TOTAL) * 100 + "%";
-    $("roadmap").innerHTML = (D.roadmap || []).map(function (p) {
-      var now = DAY >= p.from && DAY <= p.to;
-      return '<div class="phase' + (now ? " now" : "") + '"><div class="days">Days ' + esc(p.from) + "–" + esc(p.to) + (now ? " · now" : "") + "</div><h3>" + esc(p.name) + "</h3><p>" + esc(p.desc) + "</p>" +
-        (p.verify ? '<p class="pv"><b>Check:</b> ' + esc(p.verify) + "</p>" : "") + "</div>";
-    }).join("");
-  });
+    var withDays = phases.filter(function (p) { return p.days; });
+    var segs = withDays.map(function (p) {
+      return '<div class="prog-seg" style="flex:' + p.days + ' 1 0"><span>' + (p.index + 1) + "</span></div>";
+    }).join("") || '<div class="prog-seg" style="flex:1 1 0"><span>All days</span></div>';
+    var pctDone = Math.max(0, Math.min(1, R.fraction || 0)) * 100;
+    var capBits, label;
+    if (view.repeat) {
+      // practice past the phase it repeats: the bar fills that phase, and the caption says why
+      var all = 0, upTo = 0;
+      withDays.forEach(function (p) { all += p.days; if (p.index <= view.cp.index) upTo += p.days; });
+      pctDone = all ? (upTo / all) * 100 : 0;
+      capBits = ["<span>Practice day <b>" + esc(A.day) + "</b></span>", "<span>" + esc(view.cp.name) + " tasks repeat until launch</span>", "<span>Program: " + plural(all || R.totalDays, "day", "days") + "</span>"];
+      label = "Practice day " + A.day + ". Practice runs repeat the " + view.cp.name + " tasks until the " + (all || R.totalDays) + "-day program starts at launch.";
+    } else {
+      capBits = ["<span>Day <b>" + esc(R.day) + "</b> of " + esc(R.totalDays) + "</span>"];
+      if (R.current) capBits.push("<span>Phase " + (R.current.index + 1) + ", day " + R.dayInPhase + " of " + R.phaseDays + "</span>");
+      capBits.push("<span>" + plural(R.daysLeft, "day", "days") + " left</span>");
+      label = "Day " + R.day + " of " + R.totalDays + ", " + R.daysLeft + " days left";
+    }
+    $("prog").innerHTML = '<div class="prog-bar" role="img" aria-label="' + esc(label) + '">' + segs +
+      '<div class="prog-fill" style="width:' + pctDone.toFixed(2) + '%"></div><div class="prog-mark" style="left:' + pctDone.toFixed(2) + '%"></div></div>' +
+      '<div class="prog-cap">' + capBits.join("") + "</div>";
+  }
 
-  // ---------- meters animate in ----------
-  safe("meters", function () {
-    var els = Array.prototype.slice.call(document.querySelectorAll(".meter"));
-    if (RM || !("IntersectionObserver" in window)) return;
-    els.forEach(function (el) { el.classList.add("meter-wait"); });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        en.target.classList.remove("meter-wait");
-        io.unobserve(en.target);
+  // ------------------------------------------------------------------ service request form
+  function initForm() {
+    var form = $("sr");
+    var fields = { task: $("sr-task"), verify: $("sr-verify"), handle: $("sr-handle") };
+    function setErr(name, text) {
+      var f = fields[name], err = $("sr-" + name + "-err");
+      var wrap = f.closest(".sr-field");
+      if (text) {
+        err.textContent = text; err.hidden = false;
+        f.setAttribute("aria-invalid", "true");
+        wrap.classList.add("has-err");
+      } else {
+        err.textContent = ""; err.hidden = true;
+        f.removeAttribute("aria-invalid");
+        wrap.classList.remove("has-err");
+      }
+    }
+    function handleError(v) {
+      var h = v.trim();
+      return h && !/^@?[A-Za-z0-9_]{1,15}$/.test(h) ? "An X handle is 1 to 15 letters, digits or underscores." : null;
+    }
+    function check() {
+      var v = A.validateSubmission({ task: fields.task.value, verify: fields.verify.value });
+      return { v: v, handle: handleError(fields.handle.value) };
+    }
+    ["task", "verify", "handle"].forEach(function (name) {
+      fields[name].addEventListener("input", function () {
+        if (!fields[name].hasAttribute("aria-invalid")) return;
+        var c = check();
+        setErr(name, name === "handle" ? c.handle : c.v.errors[name]);
       });
-    }, { threshold: 0.2 });
-    els.forEach(function (el) { io.observe(el); });
-  });
-
-  safe("zones", watchZones);
-
-  // ---------- submit ----------
-  safe("form", function () {
-    var form = $("taskForm");
-    var FIELD = { eTask: "fTask", eCheck: "fCheck" };
-    function setErr(id, msg) {
-      $(id).textContent = msg || "";
-      var f = $(FIELD[id]);
-      if (msg) f.setAttribute("aria-invalid", "true"); else f.removeAttribute("aria-invalid");
-    }
-    $("fTask").addEventListener("input", function () { setErr("eTask"); });
-    $("fCheck").addEventListener("input", function () { setErr("eCheck"); });
+    });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var task = $("fTask").value.trim().slice(0, 1500), check = $("fCheck").value.trim().slice(0, 300), handle = $("fHandle").value.trim().slice(0, 40);
-      var first = null;
-      setErr("eTask"); setErr("eCheck"); $("eForm").textContent = "";
-      if (task.length < 15) { setErr("eTask", "Describe the task in at least 15 characters."); first = first || "fTask"; }
-      if (check.length < 8) { setErr("eCheck", "Tell us how the answer can be verified."); first = first || "fCheck"; }
-      if (first) { $(first).focus(); return; }
-      if (!REPO_OK) { $("eForm").textContent = "Submissions open at launch. The public repo isn't live yet."; return; }
-      var body = "**Task**\n" + task + "\n\n**How to verify**\n" + check + "\n\n**Submitted by**\n" + (handle || "anonymous");
-      var url = REPO.replace(/\/$/, "") + "/issues/new?labels=task-submission&title=" + encodeURIComponent("[task] " + task.slice(0, 60)) + "&body=" + encodeURIComponent(body);
+      var c = check();
+      setErr("task", c.v.errors.task);
+      setErr("verify", c.v.errors.verify);
+      setErr("handle", c.handle);
+      var msg = $("sr-msg");
+      msg.className = "sr-msg";
+      msg.textContent = "";
+      var first = c.v.errors.task ? fields.task : c.v.errors.verify ? fields.verify : c.handle ? fields.handle : null;
+      if (first) { first.focus(); return; }
+      if (!c.v.repoReady) {
+        msg.classList.add("is-warn");
+        msg.textContent = c.v.message || "Submissions open at launch.";
+        return;
+      }
+      var h = fields.handle.value.trim().replace(/^@/, "");
+      var url = A.issueUrl({ task: fields.task.value, verify: fields.verify.value, handle: h ? "@" + h : "" });
+      if (!url) return;
       window.open(url, "_blank", "noopener");
+      msg.classList.add("is-ok");
+      msg.innerHTML = "A prefilled issue opened in a new tab. Nothing was sent from this page. If no tab opened, use " +
+        '<a href="' + esc(url) + '" target="_blank" rel="noopener">this link to the issue form</a>.';
     });
-  });
+    // index.html ships the button disabled, so without JavaScript the form never puts its text in a URL;
+    // it is enabled only once the submit handler above is in place
+    $("sr-submit").disabled = false;
+  }
+
+  // ------------------------------------------------------------------ share card
+  function cardChartSvg(Wc, Hc) {
+    var fsz = Wc >= 400 ? 13.5 : 12.5, cw = fsz * MONO_EM;
+    if (!N || !MODELS.length) {
+      return '<svg viewBox="0 0 ' + Wc + " " + Hc + '" width="' + Wc + '" height="' + Hc + '"><text x="' + (Wc / 2) + '" y="' + (Hc / 2) + '" text-anchor="middle" font-size="' + fsz + '">NO HISTORY YET</text></svg>';
+    }
+    // key with model names: a column at the right on the 1200 x 675 card, under the plot when narrow
+    var nmax = nameMax(), side = Wc >= 380, leg = null;
+    var P = { l: fsz * 2.4, r: side ? fsz * 0.7 + 6 + 18 + 7 + nmax * cw + 10 + 5 * cw : fsz * 0.6, t: fsz * 1.9, b: fsz * 1.8 };
+    if (!side) {
+      leg = keyBelow(MODELS, Wc, { fs: fsz, sl: 10, gap: 6, rowH: fsz * 1.4 });
+      P.b += leg.h;
+    }
+    var pw = Wc - P.l - P.r, ph = Hc - P.t - P.b;
+    function xAt(i) { return N <= 1 ? P.l + pw / 2 : P.l + (pw * i) / (N - 1); }
+    function yAt(v) { return P.t + ph - (v / 100) * ph; }
+    var o = [];
+    var GRID = "rgba(255,176,0,.2)";
+    o.push('<text x="0" y="' + (fsz * 1.05).toFixed(1) + '" font-size="' + fsz + '" class="t2">CUMULATIVE PASS RATE, %</text>');
+    [0, 50, 100].forEach(function (v) {
+      var y = yAt(v);
+      o.push('<line x1="' + P.l + '" y1="' + y.toFixed(1) + '" x2="' + (P.l + pw).toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="' + GRID + '" stroke-width="1"/>');
+      o.push('<text x="' + (P.l - 6).toFixed(1) + '" y="' + (y + fsz * 0.35).toFixed(1) + '" font-size="' + fsz + '" text-anchor="end" class="t2">' + v + "</text>");
+    });
+    var axisY = Hc - (leg ? leg.h : 0) - 2;
+    o.push('<text x="' + P.l + '" y="' + axisY.toFixed(1) + '" font-size="' + fsz + '" class="t2">D' + DAYS[0] + "</text>");
+    o.push('<text x="' + (P.l + pw).toFixed(1) + '" y="' + axisY.toFixed(1) + '" font-size="' + fsz + '" text-anchor="end" class="t2">D' + DAYS[N - 1] + "</text>");
+    var dvx = P.l + pw + fsz * 0.7;
+    if (side) o.push('<line x1="' + dvx.toFixed(1) + '" y1="' + P.t + '" x2="' + dvx.toFixed(1) + '" y2="' + (P.t + ph) + '" stroke="' + GRID + '" stroke-width="1"/>');
+    var markEvery = Math.max(1, Math.ceil(16 / Math.max(1, N > 1 ? pw / (N - 1) : pw)));
+    MODELS.forEach(function (m) {
+      var S = A.series[m.id] || {};
+      var rates = S.ratesAligned || [], outs = S.outcomesAligned || [];
+      var p = pat(m.index), dd = "", marks = "";
+      for (var i = 0; i < N; i++) {
+        if (outs[i] == null || rates[i] == null) continue;
+        var prevOk = i > 0 && outs[i - 1] != null && rates[i - 1] != null;
+        var x = xAt(i), y = yAt(rates[i]);
+        dd += (prevOk ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+        if ((i - (m.index % markEvery)) % markEvery === 0 || i === N - 1) marks += marker(p.marker, x, y, 6, AMBER, CRT_BG, 1.3);
+      }
+      o.push('<path d="' + dd + '" fill="none" stroke="' + AMBER + '" stroke-width="1.5"' + (p.dash ? ' stroke-dasharray="' + p.dash + '"' : "") + "/>" + marks);
+    });
+    if (side) {
+      var rowH = Math.min(fsz * 1.55, ph / Math.max(1, MODELS.length));
+      MODELS.forEach(function (m, j) {
+        var rv = A.latestRate(m.id);
+        o.push(keyEntry(m, dvx + 6, Wc, P.t + j * rowH + rowH / 2, { fs: fsz, sl: 18, gap: 7, max: nmax, sel: false, value: rv == null ? "--" : A.pct(rv) }));
+      });
+    } else {
+      o.push(keyBelowSvg(leg, MODELS, 0, Hc - leg.h + 6, { fs: fsz, sl: 10, gap: 6, rowH: fsz * 1.4, noSel: true }, function (m) { var rv = A.latestRate(m.id); return rv == null ? "--" : A.pct(rv); }));
+    }
+    return '<svg viewBox="0 0 ' + Wc + " " + Hc + '" width="' + Wc + '" height="' + Hc + '" aria-hidden="true" focusable="false">' + o.join("") + "</svg>";
+  }
+  function drawCardChart() {
+    var box = doc.querySelector("#card .c-chart");
+    if (!box) return;
+    var w = Math.floor(box.clientWidth), h = Math.floor(box.clientHeight);
+    if (w < 60 || h < 60) { box.innerHTML = ""; return; }
+    box.innerHTML = cardChartSvg(w, h);
+  }
+  function lenCls(t, a, b) { var n = String(t).length; return n > b ? " is-xlong" : n > a ? " is-long" : ""; }
+  // the card's bps column is narrow: a huge delta (an answer in raw units) prints in exponent form
+  function cardBps(r) {
+    var s = deltaShown(r).bps;
+    if (s.length <= 13 || r.delta == null) return s;
+    var b = r.delta * 100, e = Math.floor(Math.log(Math.abs(b)) / Math.LN10), mant = Math.abs(b) / Math.pow(10, e);
+    if (+mant.toFixed(1) >= 10) { mant /= 10; e += 1; }
+    return (b < 0 ? "-" : "+") + mant.toFixed(1) + "e" + e + " bps";
+  }
+  function renderCard() {
+    var host = $("card");
+    var rows = byChannel(A.results || []).slice(0, 8);
+    var more = (A.results || []).length - rows.length;
+    var cmd = maxDecimals(rows);
+    var repo = A.repoUrl ? A.repoUrl.replace(/^https:\/\//, "") : "";
+    var mode = A.sample
+      ? '<div class="c-mode"><i class="lamp on"></i><div class="c-mode-text"><b>Practice mode</b><span>Practice run. Not the live benchmark.</span></div></div>'
+      : '<div class="c-mode"><i class="lamp"></i><div class="c-mode-text"><b>Live run</b><span>Public benchmark run.</span></div></div>';
+    var gt = A.GT == null ? "--------" : A.fmtAnswer(A.GT);
+    var list = rows.map(function (r) {
+      var m = modelOf(r.model);
+      var vd = r.status === "pass" ? "Pass" : r.status === "void" ? "Void" : "Fail";
+      var ans = answerShown(r), bps = r.status === "void" ? "-" : cardBps(r);
+      // .c-num is one grid cell per value on the 1200 x 675 card and a wrapping line on a narrow one
+      return '<li class="c-row is-' + esc(r.status) + '"><span class="c-ch">' + chNo(m) + '</span><span class="c-nm">' + esc(r.name) + "</span>" +
+        '<span class="c-num"><span class="c-ans' + lenCls(ans, 15, 21) + '">' + decAligned(ans, cmd, 15) + '</span><span class="c-bps' + lenCls(bps, 8, 13) + '">' + esc(bps) + "</span></span>" +
+        '<span class="c-vd is-' + esc(r.status) + '">' + vd + "</span></li>";
+    }).join("");
+    var fr = faultTarget();
+    var voids = byChannel(A.results || []).filter(function (r) { return r.status === "void"; });
+    var fault = fr
+      ? '<div class="c-fault"><b>Today\'s fault</b>' + chNo(modelOf(fr.model)) + " " + esc(fr.name) + ": " + esc(noteOf(fr)) + "</div>"
+      : voids.length
+        // channel numbers only: the rows above carry the names, and the box stays two lines at most
+        ? '<div class="c-fault c-void"><b>Void, not counted</b>' + esc(voids.map(function (r) { return chNo(modelOf(r.model)); }).join(", ")) +
+          ": the provider API failed while the model still had tool calls left.</div>"
+        : "";
+    var band = '<div class="c-band"><span class="c-lbl">Pass band, % of GT</span><span class="c-gt-row"><span class="c-lim">Lo</span><span class="c-win">' + seg7("-" + thrText(), 26) + '</span><span class="c-lim">Hi</span><span class="c-win">' + seg7("0.00", 26) + "</span></span></div>";
+    var slot = A.SLOT != null ? A.SLOT_LABEL + " " + A.SLOT : null;
+    var bottomLeft = [A.date, slot, A.category].filter(Boolean).map(function (s) { return '<span class="nw">' + esc(s) + "</span>"; }).join(' <span class="np-sep">/</span> ');
+    host.innerHTML =
+      '<div class="c-top"><div class="c-brand"><span class="c-name">Agent Reality Check</span><span class="c-model">ARC-6060 / Agent analyzer</span></div>' + mode + "</div>" +
+      '<div class="c-display">' +
+        '<div class="c-screen">' +
+          // in practice the run line names it on the screen itself, next to the result (the date is in the bottom line)
+          '<div class="c-run"><span>Day ' + esc(A.day) + " of " + esc(A.totalDays) + "</span>" +
+            (A.sample ? '<span class="c-prac">Practice run</span>' : (A.date ? "<span>" + esc(A.date) + "</span>" : "")) + "</div>" +
+          '<div class="c-task">' + esc(A.task.title) + '</div><div class="c-head">' + esc(headline()) + "</div>" +
+          (A.hasData ? '<div class="c-counts">' + esc(countsText(", ")) + "</div>" : "") + '<div class="c-chart"></div>' +
+        "</div>" +
+        '<div class="c-right">' +
+          '<div class="c-read"><div class="c-gt"><span class="c-lbl">Ground truth</span><div class="c-gt-row"><span class="c-win">' + dmLine(gt, 28) + '</span><span class="c-unit">' + esc(A.GT == null ? "n/a" : A.UNIT) + "</span></div></div>" + band + "</div>" +
+          '<ol class="c-rows">' +
+            '<li class="c-row c-hd" aria-hidden="true"><span>Ch</span><span>Model</span><span class="c-r">Answer</span><span class="c-r">bps</span><span class="c-r">Verdict</span></li>' +
+            (list || '<li class="c-row"><span></span><span class="c-nm">No results</span></li>') + "</ol>" +
+          (more > 0 ? '<p class="c-more">+ ' + more + " more channels in the report</p>" : "") +
+          fault +
+        "</div>" +
+      "</div>" +
+      '<div class="c-bottom"><span class="c-meta">' + bottomLeft + "</span>" + (repo ? '<span class="c-url">' + esc(repo) + "</span>" : "") + "</div>";
+    host.classList.toggle("c-few", rows.length <= 5);
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", "Share card. Agent Reality Check, day " + A.day + " of " + A.totalDays + (A.sample ? ", practice run" : "") + ". " +
+      A.task.title + ". " + headline() + (A.hasData ? ", " + countsText(", ") : "") + ". Ground truth " + A.gtText + ". " +
+      byChannel(A.results || []).map(function (r) { return r.name + " " + r.verdict + (r.answer != null ? ", " + r.answerText : ""); }).join("; ") + ".");
+    // nothing in the runner posts to X, so the caption says what the card is for, not that it was posted
+    $("capture-title").textContent = "Share image for X, day " + A.day + ".";
+    drawCardChart();
+    var box = host.querySelector(".c-chart");
+    if (box && window.ResizeObserver) {
+      var lw = 0, lh = 0;
+      new ResizeObserver(function () {
+        var w = Math.floor(box.clientWidth), h = Math.floor(box.clientHeight);
+        if (w === lw && h === lh) return;
+        lw = w; lh = h;
+        drawCardChart();
+      }).observe(box);
+    }
+  }
+
+  // ------------------------------------------------------------------ footer plate
+  function renderFooter() {
+    var rows = [];
+    rows.push(["Run", "Day " + A.day + " of " + A.totalDays + (A.date ? ", " + A.date : "") + (A.sample ? ", practice" : ", live")]);
+    rows.push(["Channels", plural(MODELS.length, "model", "models") + ", one channel each"]);
+    rows.push(["Data", "site/data.js, rewritten by runner/run.py after each run"]);
+    $("plate-rows").innerHTML = rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("");
+    var links = [];
+    if (A.repoUrl) links.push('<li><a class="key key-sm" href="' + esc(A.repoUrl) + '" rel="noopener">Source on GitHub</a></li>');
+    if (A.methodologyUrl) links.push('<li><a class="key key-sm" href="' + esc(A.methodologyUrl) + '" rel="noopener">Methodology</a></li>');
+    if (A.evidenceFolderUrl) links.push('<li><a class="key key-sm" href="' + esc(A.evidenceFolderUrl) + '" rel="noopener">Evidence files</a></li>');
+    if (A.xUrl) links.push('<li><a class="key key-sm" href="' + esc(A.xUrl) + '" rel="noopener">X @' + esc(A.xHandle) + "</a></li>");
+    $("plate-links").innerHTML = links.join("");
+  }
+
+  // ------------------------------------------------------------------ table overflow
+  // a scroll container is a tab stop (so keyboard users can scroll it) only while it scrolls
+  function checkOverflow() {
+    ["rp-wrap", "st-wrap", "reg-wrap"].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      var over = el.scrollWidth > el.clientWidth + 1;
+      el.classList.toggle("has-overflow", over);
+      if (over) { el.setAttribute("tabindex", "0"); el.setAttribute("role", "region"); el.setAttribute("aria-label", "Table, scrolls sideways"); }
+      else { el.removeAttribute("tabindex"); el.removeAttribute("role"); el.removeAttribute("aria-label"); }
+    });
+  }
+
+  // ------------------------------------------------------------------ deep links
+  function modelFromHash() {
+    var m = /^#trace-(.+)$/.exec(location.hash || "");
+    if (!m) return null;
+    var key;
+    try { key = decodeURIComponent(m[1]); } catch (e) { key = m[1]; }
+    for (var i = 0; i < MODELS.length; i++) if (sid(MODELS[i].id) === key || MODELS[i].id === key) return MODELS[i].id;
+    return null;
+  }
+
+  // ------------------------------------------------------------------ boot
+  function boot() {
+    safe(renderMast, "masthead");
+    safe(renderReadouts, "readouts");
+    safe(renderChannels, "channels");
+    safe(renderToggles, "trace switches");
+    safe(renderReport, "report");
+    safe(renderPrinter, "printer");
+    safe(renderStandings, "standings");
+    safe(initCrt, "display");
+    safe(renderFaults, "fault log");
+    safe(renderModels, "modules");
+    safe(renderManual, "manual");
+    safe(initForm, "form");
+    safe(renderCard, "share card");
+    safe(renderFooter, "footer");
+    safe(initFolds, "folds");
+
+    var fromHash = safe(modelFromHash, "deep link") || null;
+    var fr = safe(faultTarget, "fault") || null;
+    var first = fromHash || (fr && fr.model) || (MODELS[0] && MODELS[0].id);
+    if (first) safe(function () { selectChannel(first, {}); }, "select channel");
+    if (fromHash) {
+      // A deep link lands on the printer. Fonts and the observer redraws move the layout after the
+      // first scroll, so it is repeated once they settle, unless the reader has scrolled by then.
+      var moved = false;
+      var stop = function () { moved = true; };
+      ["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (t) { window.addEventListener(t, stop, { once: true, passive: true }); });
+      var land = function () { var t = $("traces"); if (t && !moved) t.scrollIntoView({ block: "start" }); };
+      var settle = function () { requestAnimationFrame(function () { requestAnimationFrame(land); }); };
+      setTimeout(land, 0);
+      if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(settle);
+      window.addEventListener("load", settle, { once: true });
+    }
+    window.addEventListener("hashchange", function () {
+      var id = safe(modelFromHash, "deep link");
+      if (id) { selectChannel(id, { feed: true }); $("traces").scrollIntoView({ block: "start" }); }
+    });
+    safe(checkOverflow, "overflow");
+    window.addEventListener("resize", function () { safe(checkOverflow, "overflow"); if (!window.ResizeObserver) { safe(renderTicks, "fader scale"); safe(drawDm, "result display"); safe(drawCardChart, "card chart"); safe(drawRear, "rear figure"); } });
+    if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { safe(drawCrt, "display"); safe(renderTicks, "fader scale"); safe(drawDm, "result display"); safe(drawCardChart, "card chart"); safe(checkOverflow, "overflow"); });
+  }
+
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
