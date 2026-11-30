@@ -39,4 +39,6 @@ jobs:
           git add site/data.js runner/state.json runs/
           git diff --cached --quiet && echo "nothing to commit" && exit 0
           git commit -m "Run: day $(python -c "import json;print(json.load(open('runner/state.json'))['day'])")"
+          # A site change may have been pushed while the models were running: replay this commit on top of it.
+          git pull --rebase origin main
           git push

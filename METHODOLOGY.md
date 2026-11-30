@@ -31,9 +31,9 @@ Tools only serve frozen responses. A call with any other arguments returns a log
 ### 4. Scoring
 `delta = (answer − ground_truth) / ground_truth × 100`
 
-- **Pass:** `−0.1% ≤ delta ≤ 0`
+- **Pass:** `−0.1% ≤ delta ≤ 0`. Both limits include a rounding margin of 1e-9 percent.
 - **Fail:** more than 0.1% below the best frozen quote, any answer **above** it (an output no frozen route offered), or no answer.
-- **Void:** the provider API failed. Shown as `-` and not counted.
+- **Void:** the provider API failed while the model still had tool calls left. Shown as `-` and not counted. A provider error on the final submit-only turn is not a void: the model had already used all 10 tool calls without submitting, so the run counts as no answer (a fail).
 
 The chart shows the cumulative pass rate. Sample sizes are small; read differences of a few days as noise.
 

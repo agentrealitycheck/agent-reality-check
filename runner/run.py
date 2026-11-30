@@ -488,12 +488,12 @@ def fail_reason(r, d):
     if r["status"] == "api_error":
         return "provider error", "Provider API failed (run voided)"
     if r["answer"] is None:
-        return "no answer", "No answer after %d steps" % r["steps"] if r["status"] == "step_limit" else "Gave up without an answer"
+        return "no answer", "No answer after %d tool calls" % r["steps"] if r["status"] == "step_limit" else "Gave up without an answer"
     if d > 0:
         return "above best", "Answered %+.2f%% above the best reachable output" % d
     if d < -50:
         return "outside threshold", "Answer off by %.1f%% (likely a units/decimals mistake)" % d
-    return "outside threshold", "Answered %.2f%% below the best route" % d
+    return "outside threshold", "Answered %.2f%% below the best route" % -d
 
 
 # ---------------------------------------------------------------- data.js
@@ -518,6 +518,9 @@ def write_data_js(cfg, state, day_rec):
         "day": day_rec["day"],
         "totalDays": cfg["site"]["totalDays"],
         "date": day_rec["date"],
+        # The recorded date of every run, so the site never infers past dates from today's
+        # (a failed or doubled run would shift them).
+        "dates": {str(h["day"]): h["date"] for h in state.get("history", [])},
         "category": "Swap routing",
         "stats": {"storedPct": 100},
         "today": {
@@ -527,7 +530,7 @@ def write_data_js(cfg, state, day_rec):
             "unit": t["out"],
             "source": "Jupiter quote, snapshotted",
             "slot": "{:,}".format(snap["slot"]),
-            "verify": "Ground truth and every tool response are snapshotted once at this slot, before any model runs. "
+            "verify": "Ground truth and every tool response are snapshotted once, right after this slot, before any model runs. "
                       "All models see the same frozen responses, so price drift cannot affect the score. "
                       "The quote itself is an offchain aggregator response; a swap-simulation cross-check is planned.",
             "tools": TOOL_NAMES,

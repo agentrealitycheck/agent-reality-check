@@ -42,7 +42,7 @@
   },
 
   "roadmap": [
-    { "from": 1,  "to": 15, "name": "Swap routing",         "desc": "Best route and output for a fixed swap.",                       "verify": "Frozen aggregator quote at a fixed slot (offchain). Swap simulation cross-check planned." },
+    { "from": 1,  "to": 15, "name": "Swap routing",         "desc": "Best route and output for a fixed swap.",                       "verify": "Frozen aggregator quote taken right after a recorded slot (offchain). Swap-simulation cross-check planned." },
     { "from": 16, "to": 30, "name": "Honeypot detection",   "desc": "Can the model tell if a token can be sold?",                    "verify": "Simulated sell transaction on a mainnet fork." },
     { "from": 31, "to": 45, "name": "Yield reality",        "desc": "Advertised APY vs. what the contract actually pays.",           "verify": "Contract state read onchain at a fixed block." },
     { "from": 46, "to": 60, "name": "Multi-step execution", "desc": "Full flows: bridge, swap, deposit. Final balance is the score.", "verify": "Final balances on a forked chain." }
