@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 15,
+  "day": 16,
   "log": {
     "gemini": {
-      "pass": "---0111---0111-",
+      "pass": "---0111---0111--",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -23,8 +24,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-11111111101",
+      "pass": "111-111111111011",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -43,8 +45,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001",
+      "pass": "-111111101110011",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -63,8 +66,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111101",
+      "pass": "1111111101111010",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -83,8 +87,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-",
+      "pass": "-1111111--1-10-1",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -356,6 +361,28 @@
       "answer": null,
       "unit": "SOL",
       "delta": null
+    },
+    {
+      "day": 16,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 0.683883313,
+      "answer": null,
+      "unit": "SOL",
+      "delta": null
+    },
+    {
+      "day": 16,
+      "model": "nemotron",
+      "category": "Swap routing",
+      "title": "Gave up without an answer",
+      "rule": "no answer",
+      "gt": 0.683883313,
+      "answer": null,
+      "unit": "SOL",
+      "delta": null
     }
   ],
   "history": [
@@ -462,6 +489,13 @@
       "date": "2026-11-30",
       "title": "Swap 10000 USDC to SOL",
       "gt": 141.033663884,
+      "passes": 3
+    },
+    {
+      "day": 16,
+      "date": "2026-12-01",
+      "title": "Swap 50 USDC to SOL",
+      "gt": 0.683883313,
       "passes": 3
     }
   ]
