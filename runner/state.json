@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 17,
+  "day": 18,
   "log": {
     "gemini": {
-      "pass": "---0111---0111---",
+      "pass": "---0111---0111----",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -25,8 +26,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-1111111110111",
+      "pass": "111-11111111101111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -47,8 +49,9 @@
       ]
     },
     "qwen": {
-      "pass": "-1111111011100111",
+      "pass": "-11111110111001110",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -69,8 +72,9 @@
       ]
     },
     "nemotron": {
-      "pass": "11111111011110101",
+      "pass": "111111110111101011",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -91,8 +95,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1-",
+      "pass": "-1111111--1-10-1--",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -410,6 +415,39 @@
       "answer": null,
       "unit": "USDC",
       "delta": null
+    },
+    {
+      "day": 18,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 442.019388,
+      "answer": null,
+      "unit": "JUP",
+      "delta": null
+    },
+    {
+      "day": 18,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answered 0.23% below the best route",
+      "rule": "outside threshold",
+      "gt": 442.019388,
+      "answer": 441.0,
+      "unit": "JUP",
+      "delta": -0.23062065322799646
+    },
+    {
+      "day": 18,
+      "model": "gemma",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 442.019388,
+      "answer": null,
+      "unit": "JUP",
+      "delta": null
     }
   ],
   "history": [
@@ -531,6 +569,13 @@
       "title": "Swap 0.5 SOL to USDC",
       "gt": 35.852208,
       "passes": 3
+    },
+    {
+      "day": 18,
+      "date": "2026-12-03",
+      "title": "Swap 100 USDC to JUP",
+      "gt": 442.019388,
+      "passes": 2
     }
   ]
 }
