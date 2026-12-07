@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 21,
+  "day": 22,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111",
+      "pass": "---0111---0111----111-",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -29,8 +30,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-11111111101111111",
+      "pass": "111-111111111011111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -55,8 +57,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-10",
+      "pass": "-11111110111001110-101",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -81,8 +84,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111101011111",
+      "pass": "1111111101111010111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -107,8 +111,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-",
+      "pass": "-1111111--1-10-1--11-1",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -496,6 +501,17 @@
       "answer": null,
       "unit": "JitoSOL",
       "delta": null
+    },
+    {
+      "day": 22,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 61.501661,
+      "answer": null,
+      "unit": "USDC",
+      "delta": null
     }
   ],
   "history": [
@@ -645,6 +661,13 @@
       "title": "Swap 75 USDC to JitoSOL",
       "gt": 0.941097315,
       "passes": 3
+    },
+    {
+      "day": 22,
+      "date": "2026-12-07",
+      "title": "Swap 300 JUP to USDC",
+      "gt": 61.501661,
+      "passes": 4
     }
   ]
 }
