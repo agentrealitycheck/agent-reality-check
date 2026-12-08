@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 22,
+  "day": 23,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111-",
+      "pass": "---0111---0111----111--",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -30,8 +31,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-111111111011111111",
+      "pass": "111-1111111110111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -57,8 +59,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-101",
+      "pass": "-11111110111001110-1010",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -84,8 +87,9 @@
       ]
     },
     "nemotron": {
-      "pass": "1111111101111010111111",
+      "pass": "11111111011110101111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -111,8 +115,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-1",
+      "pass": "-1111111--1-10-1--11-11",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -512,6 +517,28 @@
       "answer": null,
       "unit": "USDC",
       "delta": null
+    },
+    {
+      "day": 23,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 487.899616,
+      "answer": null,
+      "unit": "WIF",
+      "delta": null
+    },
+    {
+      "day": 23,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answered +99900.00% above the best reachable output",
+      "rule": "above best",
+      "gt": 487.899616,
+      "answer": 487899.616,
+      "unit": "WIF",
+      "delta": 99900.0
     }
   ],
   "history": [
@@ -668,6 +695,13 @@
       "title": "Swap 300 JUP to USDC",
       "gt": 61.501661,
       "passes": 4
+    },
+    {
+      "day": 23,
+      "date": "2026-12-08",
+      "title": "Swap 1 SOL to WIF",
+      "gt": 487.899616,
+      "passes": 3
     }
   ]
 }
