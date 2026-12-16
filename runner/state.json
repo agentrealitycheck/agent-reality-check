@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 30,
+  "day": 31,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111--1-011--",
+      "pass": "---0111---0111----111--1-011---",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -38,8 +39,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-11111111101111111111111111",
+      "pass": "111-111111111011111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -73,8 +75,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-10100111111",
+      "pass": "-11111110111001110-101001111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -108,8 +111,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111101011111111111111",
+      "pass": "1111111101111010111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -143,8 +147,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-111111111",
+      "pass": "-1111111--1-10-1--11-111111111-",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -629,6 +634,28 @@
       "answer": null,
       "unit": "SOL",
       "delta": null
+    },
+    {
+      "day": 31,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 0.910181764,
+      "answer": null,
+      "unit": "SOL",
+      "delta": null
+    },
+    {
+      "day": 31,
+      "model": "gemma",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 0.910181764,
+      "answer": null,
+      "unit": "SOL",
+      "delta": null
     }
   ],
   "history": [
@@ -841,6 +868,13 @@
       "title": "Swap 10000 USDC to SOL",
       "gt": 180.999087463,
       "passes": 4
+    },
+    {
+      "day": 31,
+      "date": "2026-12-16",
+      "title": "Swap 50 USDC to SOL",
+      "gt": 0.910181764,
+      "passes": 3
     }
   ]
 }
