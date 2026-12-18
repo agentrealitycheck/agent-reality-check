@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 32,
+  "day": 33,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111--1-011---1",
+      "pass": "---0111---0111----111--1-011---11",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -40,8 +41,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-1111111110111111111111111111",
+      "pass": "111-11111111101111111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -77,8 +79,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-1010011111111",
+      "pass": "-11111110111001110-10100111111110",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -114,8 +117,9 @@
       ]
     },
     "nemotron": {
-      "pass": "11111111011110101111111111111111",
+      "pass": "111111110111101011111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -151,8 +155,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-111111111-1",
+      "pass": "-1111111--1-10-1--11-111111111-1-",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -661,6 +666,28 @@
       "answer": null,
       "unit": "SOL",
       "delta": null
+    },
+    {
+      "day": 33,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answered 0.16% below the best route",
+      "rule": "outside threshold",
+      "gt": 500.777039,
+      "answer": 500.0,
+      "unit": "JUP",
+      "delta": -0.15516665890905634
+    },
+    {
+      "day": 33,
+      "model": "gemma",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 500.777039,
+      "answer": null,
+      "unit": "JUP",
+      "delta": null
     }
   ],
   "history": [
@@ -887,6 +914,13 @@
       "title": "Swap 0.5 SOL to USDC",
       "gt": 28.420387,
       "passes": 5
+    },
+    {
+      "day": 33,
+      "date": "2026-12-18",
+      "title": "Swap 100 USDC to JUP",
+      "gt": 500.777039,
+      "passes": 3
     }
   ]
 }
