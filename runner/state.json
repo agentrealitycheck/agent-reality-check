@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 34,
+  "day": 35,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111--1-011---111",
+      "pass": "---0111---0111----111--1-011---1111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -42,8 +43,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-111111111011111111111111111111",
+      "pass": "111-1111111110111111111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -81,8 +83,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-101001111111101",
+      "pass": "-11111110111001110-1010011111111010",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -120,8 +123,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111101011111111111111111-",
+      "pass": "111111110111101011111111111111111--",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -159,8 +163,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-111111111-1--",
+      "pass": "-1111111--1-10-1--11-111111111-1---",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -715,6 +720,39 @@
       "answer": null,
       "unit": "SOL",
       "delta": null
+    },
+    {
+      "day": 35,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answer off by -90.0% (likely a units/decimals mistake)",
+      "rule": "outside threshold",
+      "gt": 5949900.0,
+      "answer": 594990.0,
+      "unit": "BONK",
+      "delta": -90.0
+    },
+    {
+      "day": 35,
+      "model": "nemotron",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 5949900.0,
+      "answer": null,
+      "unit": "BONK",
+      "delta": null
+    },
+    {
+      "day": 35,
+      "model": "gemma",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 5949900.0,
+      "answer": null,
+      "unit": "BONK",
+      "delta": null
     }
   ],
   "history": [
@@ -955,6 +993,13 @@
       "title": "Swap 250 USDT to SOL",
       "gt": 4.198525407,
       "passes": 3
+    },
+    {
+      "day": 35,
+      "date": "2026-12-20",
+      "title": "Swap 0.2 SOL to BONK",
+      "gt": 5949900.0,
+      "passes": 2
     }
   ]
 }
