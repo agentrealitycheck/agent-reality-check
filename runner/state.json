@@ -1,10 +1,11 @@
 {
   "mode": "practice",
-  "day": 35,
+  "day": 36,
   "log": {
     "gemini": {
-      "pass": "---0111---0111----111--1-011---1111",
+      "pass": "---0111---0111----111--1-011---1111-",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -43,8 +44,9 @@
       ]
     },
     "gptoss": {
-      "pass": "111-1111111110111111111111111111111",
+      "pass": "111-11111111101111111111111111111111",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -83,8 +85,9 @@
       ]
     },
     "qwen": {
-      "pass": "-11111110111001110-1010011111111010",
+      "pass": "-11111110111001110-10100111111110100",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -123,8 +126,9 @@
       ]
     },
     "nemotron": {
-      "pass": "111111110111101011111111111111111--",
+      "pass": "111111110111101011111111111111111---",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -163,8 +167,9 @@
       ]
     },
     "gemma": {
-      "pass": "-1111111--1-10-1--11-111111111-1---",
+      "pass": "-1111111--1-10-1--11-111111111-1---1",
       "cost": [
+        0.0,
         0.0,
         0.0,
         0.0,
@@ -753,6 +758,39 @@
       "answer": null,
       "unit": "BONK",
       "delta": null
+    },
+    {
+      "day": 36,
+      "model": "gemini",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 0.991329771,
+      "answer": null,
+      "unit": "JitoSOL",
+      "delta": null
+    },
+    {
+      "day": 36,
+      "model": "qwen",
+      "category": "Swap routing",
+      "title": "Answer off by -100.0% (likely a units/decimals mistake)",
+      "rule": "outside threshold",
+      "gt": 0.991329771,
+      "answer": 0.0,
+      "unit": "JitoSOL",
+      "delta": -100.0
+    },
+    {
+      "day": 36,
+      "model": "nemotron",
+      "category": "Swap routing",
+      "title": "Provider API failed (run voided)",
+      "rule": "provider error",
+      "gt": 0.991329771,
+      "answer": null,
+      "unit": "JitoSOL",
+      "delta": null
     }
   ],
   "history": [
@@ -999,6 +1037,13 @@
       "date": "2026-12-20",
       "title": "Swap 0.2 SOL to BONK",
       "gt": 5949900.0,
+      "passes": 2
+    },
+    {
+      "day": 36,
+      "date": "2026-12-21",
+      "title": "Swap 75 USDC to JitoSOL",
+      "gt": 0.991329771,
       "passes": 2
     }
   ]
