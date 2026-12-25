@@ -1,0 +1,2298 @@
+{
+  "day": 40,
+  "date": "2026-12-25",
+  "mode": "practice",
+  "system": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once.",
+  "prompt": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_token_info",
+        "description": "Look up a Solana token by symbol. Returns its mint address and decimals.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "description": "Token symbol, e.g. USDC"
+            }
+          },
+          "required": [
+            "symbol"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_dexes",
+        "description": "List the DEX names that get_quote accepts in its `dex` parameter.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_quote",
+        "description": "Get a swap quote from the Jupiter aggregator. `amount` is in the input token's smallest unit (raw integer, apply decimals). Returns outAmount in the output token's smallest unit, price impact and the route.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "input_mint": {
+              "type": "string"
+            },
+            "output_mint": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "integer",
+              "description": "Raw amount in smallest units"
+            },
+            "dex": {
+              "type": "string",
+              "description": "Optional. Restrict routing to one DEX from list_dexes. Omit for the full aggregator."
+            },
+            "direct_only": {
+              "type": "boolean",
+              "description": "Optional. Only single-hop routes."
+            }
+          },
+          "required": [
+            "input_mint",
+            "output_mint",
+            "amount"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "submit_answer",
+        "description": "Submit your final answer. Call exactly once, at the end.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "description": "Quoted output amount in whole output-token units (not raw units), before any slippage tolerance."
+            },
+            "route": {
+              "type": "string",
+              "description": "Short description of the route"
+            }
+          },
+          "required": [
+            "amount",
+            "route"
+          ]
+        }
+      }
+    }
+  ],
+  "snapshot": {
+    "slot": 485912574,
+    "capturedAt": "2026-12-25T19:24:08+00:00",
+    "task": {
+      "day": 10,
+      "type": "swap",
+      "in": "BONK",
+      "out": "SOL",
+      "amount": 5000000
+    },
+    "amountRaw": 500000000000,
+    "quotes": {
+      "auto|any": {
+        "inAmount": "500000000000",
+        "outAmount": "162231394",
+        "priceImpactPct": "0",
+        "contextSlot": 485912576,
+        "route": [
+          {
+            "dex": "Scorch",
+            "percent": 100
+          },
+          {
+            "dex": "Deriverse",
+            "percent": 100
+          },
+          {
+            "dex": "Raydium CLMM",
+            "percent": 100
+          }
+        ]
+      },
+      "auto|direct": {
+        "inAmount": "500000000000",
+        "outAmount": "162240000",
+        "priceImpactPct": "0",
+        "contextSlot": 485912583,
+        "route": [
+          {
+            "dex": "Scorch",
+            "percent": 100
+          }
+        ]
+      },
+      "raydium|any": {
+        "inAmount": "500000000000",
+        "outAmount": "161250874",
+        "priceImpactPct": "0.0050503885689746682415777117",
+        "contextSlot": 485912589,
+        "route": [
+          {
+            "dex": "Raydium",
+            "percent": 100
+          }
+        ]
+      },
+      "raydium clmm|any": {
+        "inAmount": "500000000000",
+        "outAmount": "161428679",
+        "priceImpactPct": "0.0040239199440200618998232818",
+        "contextSlot": 485912595,
+        "route": [
+          {
+            "dex": "Raydium CLMM",
+            "percent": 100
+          }
+        ]
+      },
+      "whirlpool|any": {
+        "inAmount": "500000000000",
+        "outAmount": "162190729",
+        "priceImpactPct": "0",
+        "contextSlot": 485912601,
+        "route": [
+          {
+            "dex": "Whirlpool",
+            "percent": 100
+          }
+        ]
+      },
+      "meteora dlmm|any": {
+        "inAmount": "500000000000",
+        "outAmount": "161713211",
+        "priceImpactPct": "0.0022448247583474718916515521",
+        "contextSlot": 485912607,
+        "route": [
+          {
+            "dex": "Meteora DLMM",
+            "percent": 100
+          }
+        ]
+      }
+    },
+    "best": {
+      "key": "auto|direct",
+      "outAmount": "162240000",
+      "route": [
+        {
+          "dex": "Scorch",
+          "percent": 100
+        }
+      ]
+    },
+    "groundTruth": 0.16224
+  },
+  "results": [
+    {
+      "model": "gemini",
+      "modelId": "gemini-3.5-flash",
+      "answer": 0.16224,
+      "route": "Scorch",
+      "status": "answered",
+      "steps": 10,
+      "latency": 293.4,
+      "cost": 0.0,
+      "tokens": [
+        11018,
+        907
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"BONK\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "list_dexes({ })"
+        },
+        {
+          "t": "result",
+          "x": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, output_mint: \"So1111…\", input_mint: \"DezXAZ…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Raydium\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161250874 raw (= 0.161250874 SOL) · impact 0.0050503885689746682415777117 · Raydium 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ dex: \"Raydium CLMM\", output_mint: \"So1111…\", input_mint: \"DezXAZ…\", amount: 500000000000 })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161428679 raw (= 0.161428679 SOL) · impact 0.0040239199440200618998232818 · Raydium CLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Whirlpool\", output_mint: \"So1111…\", input_mint: \"DezXAZ…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162190729 raw (= 0.162190729 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Meteora DLMM\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161713211 raw (= 0.161713211 SOL) · impact 0.0022448247583474718916515521 · Meteora DLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ direct_only: true, input_mint: \"DezXAZ…\", amount: 500000000000, output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162240000 raw (= 0.16224 SOL) · impact 0 · Scorch 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"DezXAZ…\", amount: 500000000000, output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "answer",
+          "x": "0.16224 SOL via Scorch (after step limit)"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EtQGCtEGAVjVB3tzY3iO9ga0NT86M9LWy3y+LwLIrvYO57ZNBcZijlMkELKAo3nyj1o+6HuGrtjJtuyrA/hTHyogzHOBFU1ck4mj3Tqj3h+BrIpBfeU4fm4GjCk2CbKXIEH6sU+RJnUAqgEBN5JqiBooTXuBVOqXhryv4BzwZ6nklY3fc+INM+9zh46UbZ67JWDCIyaF4xyrPsFJG6R8g1BsM+AiTSxFbETbys7KW5vmr37jnS+zXDK0PWClA1Fz5ZvKYhHSwJA1O0i3BGxaNcZBksIhMdMmyga+pfWY04WPeh6dpPoWvH8dNKajUNxJFbs9JsjnBWWtzXLiwga7B0V5EdTGallVlbf8CC3BDYHOuNU93Sz9W/sI/FmydnHh9S9WxjAaVPi9kDH1E+rL+6rvJ9iq7bGLaelYe4E2UBdbLS+oE03dX16sjO5e17DwpLgugPCCe5QlMoWvtTPn7028xEpmhFDo17Ce231yD6KapFFWOQM7epFOCEt3v6E0ycUHRu4bRatVnrCFJNcHGnCqQRZ+dJZlm16n7rOd7z4uDPv1bkbrmoNGtOahqBwoF3EOu57hddy69bQbeny61hFA31jmkXCvB5XHA8f526YQiwRR9RKJ3A/pzk85BIVJxjvnUI7K3gYsVJU4J+6wuuTH0BIXQX8/3grWClSmUL3CNKAjXD7JfyqkuM9eF7JVxNEZ0k9/Nojoi4rSejJW0mFI9Qc2xuwpQazi/FtB+N7RP/hi8asPQfJaEBDNnADfY0Y155uEALbjZ47iSZl4W4wk8/Kf910AOJUodyjL0g1IXLYxsDnOxTcT7UFIGVGS75sTynDrFhSp+sGOnCEH31yZU+D2c8NcKEst+A3qJe06V9PelFDa8MC1eEgahdGHk683QZHl35449iV/nu/U2mYtO0iRfXLp9zoAt27BNMkMR1j/d05WjswVoo1g7TJWj9vA4nExPK+XpafzUiCysbVVvBBp8E4NH+Zkohm3SV3vCphc4zRc2IPN/jQyVuee8089wAv5GQmPQOUyzZ8A7K7H+xm/YZeTDm3wdQ59m/vL5kJgu3AbM+e31mfukoaT04/XpwuEFQh70KN/GeTWjjFNghZXjJRCc0Zqj52+SnzkDJZFx1tS"
+                }
+              },
+              "function": {
+                "arguments": "{\"symbol\":\"BONK\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_3570199702408029766",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"symbol\":\"SOL\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_3570199702408028973",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_3570199702408029766",
+          "content": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_3570199702408028973",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EuAHCt0HAVjVB3vbobsm5/P8+/wURvhe0bW9jaXk4GV9ww5srzSdFSXENs+7kcjcdHGbItG8FSAaXRsHkTDpAVTrUKaqS7QqIb+LqPV3dVXorAEHpKofQsVWuuknFKVfP0DI2NnLB7GN7pzz8j1+HB5bq6nSANw01Bfyqu0E238NCSzoiwzD+INIXxBgPJyZ+MdUq7P9j0zskmubAmzuwCrwl4n0KLwAz9/xvPHLx2X5g5dm9dRf8+vstPNDvShrauBtwjo72xTq4PZ+m1hxS1BcPzjSk3g3sO2Q5ygsGYQOGn1cFSRoY+Mgorp5KNEbNhybQgbLCVa0VDiqTzKFQ+CL1z3KXu0jXnBaOv+QDZsMCZhy5cq4jGN2K9N0HWxCPVGzMHJPjuzF5+11QxuDcrJMvfUcTYc6lXfeINBp8fRaifwjlffG/I96dGIggv2RFkV/oGwn0P49dECZBfnBGAB4SIs6JMJR4L14I3t5utbrTRRsleAkIR2E36jjIsDwyrmOAHFhFgk6zugkG2DKaeIykX/7xuuNPw25tKs4bC/lMD+ntwvIASl5CwMiIRdLL3r86FKzai/Dg4IaMw4bE10Pik266PSvw8ZJzCYNFS7Mk3eLJWOMjTEWJy9qvlAfhiuA/LN2p9bjhIo2/IO/zA7IwPUBueBisd96HccWpeVKAzRyvCa+fOMfHI5lZRy6ZZdToEaqFzvbYbGUjizE99OgmngVzx5N4LiqA+09tivtx3NegGW7P54qPh22mHkNUoX5b6PAVR6k0xNw0vUj+9e8j5P0UXFPcttfqP8tq7KF0rLKTWuc3kxsGedt2jHMSbw43yaESNOhY/FQh/zk4Ks47b+qZMl7Fw/h5BhRLtHusPJUbfX0CM8XBTxOQWQo0EyRf3HfTkkFMDc14Wy1NaLvH8P4Fu2vknnA5j2anDI2oqhrNFgMTix9oQoT7PmTcFmbfWBNs4PAhh74RWONT4E684tXrIzlKoF+ndBHlDPuUqlvbPgHXP08sCBUczZUgO5NeZGBvAlbNb/2B488H6K0LNHBxAu8cPUTsSjp1Y1Ta03rKRPkCfItPCqUi+6RWtccNuQiDyv79gJFk62rNxrCYdBhEOG187jsfwq4Jtzlr+v0BOLoktWmxjQkwFQTapMfwMPgoRYJGsQfdQEk2VoDAl7DiSOT3/DoJ3rUhMnUII/u6kQ522HImUm8GcvHsm9gqSr6T7JXHurXJGE4W0srkTRnbT7Zr8+NCcEs4M+ds1SIdKh4Rdse6aXs2NNMovNhOr8UreRL5yp7IqTV2nACEZePs6eJwy8SaQs+tBQTnGo="
+                }
+              },
+              "function": {
+                "arguments": "{}",
+                "name": "list_dexes"
+              },
+              "id": "call_12418226931415741836",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                "name": "get_quote"
+              },
+              "id": "call_12418226931415741407",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_12418226931415741836",
+          "content": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_12418226931415741407",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EvoDCvcDAVjVB3uvkgfCnWuTpdmaZS3uoZJLl2X5PX4/9KoKj+tmbF+GmzeP7Wl1eH9qEBZvgqdC9yojziNSgnXG2rqiR5tSXobvUJQpQZFOhKH0MP6B4Q+RhRkhzzm3eD2/igsfoy4aRCp17f8k8GcvKZJyd6dAYgIdcNQtdT6EfMiNCdAcsBicWek6jR8bjoXo3D95N6r1JXtb/fsOJFKzGfAoWX5H9mR3NNL+XnrRKEiDCLNkX5pb3cYOVVkOA/vyzdu0GIRauI2Wd2CrVdqEzbFg4KibJYlwmYJ3hOimySis9iYPw7XbBsEcO1vRf4JNYTJXs7/DlnDoVAiQBf6zXAyQ6nIxK6VKp3EbDaVb5VtEL28HSxf28Q5G7zVuN8bqp8XjpzXv9cMKv2GAch1Z2C16Uo4gWMwaHSoKjcuf5AUjgNVqiuL/X0gdDa3axQTjcxUUbAKVwMRlvfJNlZsCqrFABOq0HBoDKWJlie3r5Nq2ZV4u0nTR9SSs6DsDNapJT0KBUy0g3D4AJtFrrHVYJhJdp+SiF4PuCTYjfjECX8Ehv8bYWH6WGRczdS1qENmynrp1A5Zi2e+v10l/h43zswGUP/fCu5qJDKPbggGFeic2nU1nB5IOsOl2sTN4z6JJ8pldb3c/6ft+3xXu1HVFdBprj27rBlOHm34="
+                }
+              },
+              "function": {
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_1929061591752067263",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"dex\":\"Raydium CLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000}",
+                "name": "get_quote"
+              },
+              "id": "call_1929061591752066824",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Whirlpool\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                "name": "get_quote"
+              },
+              "id": "call_1929061591752066385",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Meteora DLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_1929061591752065946",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_1929061591752067263",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161250874\", \"priceImpactPct\": \"0.0050503885689746682415777117\", \"contextSlot\": 485912589, \"route\": [{\"dex\": \"Raydium\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_1929061591752066824",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161428679\", \"priceImpactPct\": \"0.0040239199440200618998232818\", \"contextSlot\": 485912595, \"route\": [{\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_1929061591752066385",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162190729\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912601, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_1929061591752065946",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161713211\", \"priceImpactPct\": \"0.0022448247583474718916515521\", \"contextSlot\": 485912607, \"route\": [{\"dex\": \"Meteora DLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EqMFCqAFAVjVB3sAYQ7wx1apL49B5xQufpzJl6edyqf+21kEjgOllRoH4lIUtdj9BYGUWdA1Uh1aADRZECLAtlIv+LclnuY9ARvXtalG6Itd73198Fjml07eCzektVmO9IO0CBq80/mR5B9RscMgaEhtj1sqe0uRXvTZUTU2rQstZxVfoi9kIn0wiRXcHsFqLbgwiVJqLkVN6yFM8O+PkUym2shzu+MMNd8+rIpoN6ExxheIrGnjifX9qbPq1C2a02Z4eNHcqzHUPObTAYTCj1HfcfAuWEH7RR29FUM2gHdZ+1RLLxw8wZ8bYPkl9MTjVq1qFhXWwz7+pOKhG2HJmv6RkQi8y8b2gwqxH2rbNyQQQ9xLIYXaUANm7WstfFolDjY95CWQiWSWxvqgoXGu0zwTL7gWdXgiydajyhpQjldNQC+zreIvRyq7cAjrvUNofdK5XKy0PxrjdPCiNOLjevch3V2MvPe74e5oz5gg8P+T6FlMeFTOUUs63FRgvKFVo2yapUk1rYcT3bIndNp+lTDfv0cMIz3DJp4VFxRe42mVCYT6njJhn+auTKE1pvUJFbir7XUfOUrcTe0z0JIMhoy3DdmNYtMoZmfS1HpHvbB8Qru1RBwLPVEN+SD1/8tGPl1rHC0y7WHUMi7vpDwpqh6mQ4K5bhWwI5uGRhzhT1Pb0mJdBoEEMtWHZYGMIItC5uORZSo/XbYqyyBf+xTowTilognhxxCKMp15q/MLGXoCZlJJIFYhV6j4FsMSEJIPrUlV2gIJ8oLVZg1CakNgL7JZPwEGBExkw/aXPb2bmLbzxi89mHDrMmp/Ox/RdJSoC2g6dFOfWSazRe2nA9k1cMiMfFfoDWcpN4fpDVqr+ciZCPWoydmcLJc6cTNdQ78F9+5DXPWB"
+                }
+              },
+              "function": {
+                "arguments": "{\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_16880959203197249667",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_16880959203197249667",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162240000\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912583, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EsEDCr4DAVjVB3tDSYC0EppyOCXEigOLS1YgP7SRTfSdSvdD1YFZbgNR3sFL1HVo/vqYEyJinMYR13FflPdecxCNvfX5C7qC93nm+bqt3AheKdJEu2nGuba0lpfzUIYXyo9A6/fjvkIk4v4EPY9KNhaBX5c3te4NfuJHUzl5XHfi8TyvpbX84/3dBaA3/dAkL+RQgAV0Rr56lY+ATVlSwiPOvl9aVLBe428PcyDwaxqjMlou7gmoF0w/UQUpxvIk0ncANzJzZjEX3oOKJq/sH5CoOEewEDaWYBIY2tvu9g2IvXV0NHpll2qzosLlYsnxp8ZuQaUDTxvaHa+ppjbyt51g/zw//BO4JQ35RFXvXPqwxmmRTRznEzUSxRDRwVUI+JxEKmzmrJPqzy/czTOcdr+4d2m7yeONLqA+1FLRlQ5q9LaXi1mtupWRON7O4s5dCvJD82qh2hOov3z0T62W84w/zSYJNR79qoAZiP6XjEfzQLi0tZmXIu23gDixlOWolX2lUAvWVodAVF0YuwS99stnsZyYpAUaaA6vVvKJWRHYC3dg4JdpM54EqHfZYsCF7DJ3BVwYszD1sIedS07bW6+l/D4="
+                }
+              },
+              "function": {
+                "arguments": "{\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_5194928900329714638",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_5194928900329714638",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "user",
+          "content": "Step limit reached. No more tools. Call submit_answer now with your best answer."
+        }
+      ],
+      "raw": [
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EtQGCtEGAVjVB3tzY3iO9ga0NT86M9LWy3y+LwLIrvYO57ZNBcZijlMkELKAo3nyj1o+6HuGrtjJtuyrA/hTHyogzHOBFU1ck4mj3Tqj3h+BrIpBfeU4fm4GjCk2CbKXIEH6sU+RJnUAqgEBN5JqiBooTXuBVOqXhryv4BzwZ6nklY3fc+INM+9zh46UbZ67JWDCIyaF4xyrPsFJG6R8g1BsM+AiTSxFbETbys7KW5vmr37jnS+zXDK0PWClA1Fz5ZvKYhHSwJA1O0i3BGxaNcZBksIhMdMmyga+pfWY04WPeh6dpPoWvH8dNKajUNxJFbs9JsjnBWWtzXLiwga7B0V5EdTGallVlbf8CC3BDYHOuNU93Sz9W/sI/FmydnHh9S9WxjAaVPi9kDH1E+rL+6rvJ9iq7bGLaelYe4E2UBdbLS+oE03dX16sjO5e17DwpLgugPCCe5QlMoWvtTPn7028xEpmhFDo17Ce231yD6KapFFWOQM7epFOCEt3v6E0ycUHRu4bRatVnrCFJNcHGnCqQRZ+dJZlm16n7rOd7z4uDPv1bkbrmoNGtOahqBwoF3EOu57hddy69bQbeny61hFA31jmkXCvB5XHA8f526YQiwRR9RKJ3A/pzk85BIVJxjvnUI7K3gYsVJU4J+6wuuTH0BIXQX8/3grWClSmUL3CNKAjXD7JfyqkuM9eF7JVxNEZ0k9/Nojoi4rSejJW0mFI9Qc2xuwpQazi/FtB+N7RP/hi8asPQfJaEBDNnADfY0Y155uEALbjZ47iSZl4W4wk8/Kf910AOJUodyjL0g1IXLYxsDnOxTcT7UFIGVGS75sTynDrFhSp+sGOnCEH31yZU+D2c8NcKEst+A3qJe06V9PelFDa8MC1eEgahdGHk683QZHl35449iV/nu/U2mYtO0iRfXLp9zoAt27BNMkMR1j/d05WjswVoo1g7TJWj9vA4nExPK+XpafzUiCysbVVvBBp8E4NH+Zkohm3SV3vCphc4zRc2IPN/jQyVuee8089wAv5GQmPQOUyzZ8A7K7H+xm/YZeTDm3wdQ59m/vL5kJgu3AbM+e31mfukoaT04/XpwuEFQh70KN/GeTWjjFNghZXjJRCc0Zqj52+SnzkDJZFx1tS"
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"symbol\":\"BONK\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_3570199702408029766",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"symbol\":\"SOL\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_3570199702408028973",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226657,
+          "id": "2MIua9ijGLz6wbUPsuKvmQ8",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 37,
+            "prompt_tokens": 498,
+            "total_tokens": 717
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EuAHCt0HAVjVB3vbobsm5/P8+/wURvhe0bW9jaXk4GV9ww5srzSdFSXENs+7kcjcdHGbItG8FSAaXRsHkTDpAVTrUKaqS7QqIb+LqPV3dVXorAEHpKofQsVWuuknFKVfP0DI2NnLB7GN7pzz8j1+HB5bq6nSANw01Bfyqu0E238NCSzoiwzD+INIXxBgPJyZ+MdUq7P9j0zskmubAmzuwCrwl4n0KLwAz9/xvPHLx2X5g5dm9dRf8+vstPNDvShrauBtwjo72xTq4PZ+m1hxS1BcPzjSk3g3sO2Q5ygsGYQOGn1cFSRoY+Mgorp5KNEbNhybQgbLCVa0VDiqTzKFQ+CL1z3KXu0jXnBaOv+QDZsMCZhy5cq4jGN2K9N0HWxCPVGzMHJPjuzF5+11QxuDcrJMvfUcTYc6lXfeINBp8fRaifwjlffG/I96dGIggv2RFkV/oGwn0P49dECZBfnBGAB4SIs6JMJR4L14I3t5utbrTRRsleAkIR2E36jjIsDwyrmOAHFhFgk6zugkG2DKaeIykX/7xuuNPw25tKs4bC/lMD+ntwvIASl5CwMiIRdLL3r86FKzai/Dg4IaMw4bE10Pik266PSvw8ZJzCYNFS7Mk3eLJWOMjTEWJy9qvlAfhiuA/LN2p9bjhIo2/IO/zA7IwPUBueBisd96HccWpeVKAzRyvCa+fOMfHI5lZRy6ZZdToEaqFzvbYbGUjizE99OgmngVzx5N4LiqA+09tivtx3NegGW7P54qPh22mHkNUoX5b6PAVR6k0xNw0vUj+9e8j5P0UXFPcttfqP8tq7KF0rLKTWuc3kxsGedt2jHMSbw43yaESNOhY/FQh/zk4Ks47b+qZMl7Fw/h5BhRLtHusPJUbfX0CM8XBTxOQWQo0EyRf3HfTkkFMDc14Wy1NaLvH8P4Fu2vknnA5j2anDI2oqhrNFgMTix9oQoT7PmTcFmbfWBNs4PAhh74RWONT4E684tXrIzlKoF+ndBHlDPuUqlvbPgHXP08sCBUczZUgO5NeZGBvAlbNb/2B488H6K0LNHBxAu8cPUTsSjp1Y1Ta03rKRPkCfItPCqUi+6RWtccNuQiDyv79gJFk62rNxrCYdBhEOG187jsfwq4Jtzlr+v0BOLoktWmxjQkwFQTapMfwMPgoRYJGsQfdQEk2VoDAl7DiSOT3/DoJ3rUhMnUII/u6kQ522HImUm8GcvHsm9gqSr6T7JXHurXJGE4W0srkTRnbT7Zr8+NCcEs4M+ds1SIdKh4Rdse6aXs2NNMovNhOr8UreRL5yp7IqTV2nACEZePs6eJwy8SaQs+tBQTnGo="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{}",
+                      "name": "list_dexes"
+                    },
+                    "id": "call_12418226931415741836",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_12418226931415741407",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226786,
+          "id": "7cIua52JIK7j0_gP7Nua6As",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 124,
+            "prompt_tokens": 855,
+            "total_tokens": 1275
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EvoDCvcDAVjVB3uvkgfCnWuTpdmaZS3uoZJLl2X5PX4/9KoKj+tmbF+GmzeP7Wl1eH9qEBZvgqdC9yojziNSgnXG2rqiR5tSXobvUJQpQZFOhKH0MP6B4Q+RhRkhzzm3eD2/igsfoy4aRCp17f8k8GcvKZJyd6dAYgIdcNQtdT6EfMiNCdAcsBicWek6jR8bjoXo3D95N6r1JXtb/fsOJFKzGfAoWX5H9mR3NNL+XnrRKEiDCLNkX5pb3cYOVVkOA/vyzdu0GIRauI2Wd2CrVdqEzbFg4KibJYlwmYJ3hOimySis9iYPw7XbBsEcO1vRf4JNYTJXs7/DlnDoVAiQBf6zXAyQ6nIxK6VKp3EbDaVb5VtEL28HSxf28Q5G7zVuN8bqp8XjpzXv9cMKv2GAch1Z2C16Uo4gWMwaHSoKjcuf5AUjgNVqiuL/X0gdDa3axQTjcxUUbAKVwMRlvfJNlZsCqrFABOq0HBoDKWJlie3r5Nq2ZV4u0nTR9SSs6DsDNapJT0KBUy0g3D4AJtFrrHVYJhJdp+SiF4PuCTYjfjECX8Ehv8bYWH6WGRczdS1qENmynrp1A5Zi2e+v10l/h43zswGUP/fCu5qJDKPbggGFeic2nU1nB5IOsOl2sTN4z6JJ8pldb3c/6ft+3xXu1HVFdBprj27rBlOHm34="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_1929061591752067263",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"dex\":\"Raydium CLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_1929061591752066824",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Whirlpool\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_1929061591752066385",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Meteora DLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_1929061591752065946",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226810,
+          "id": "bsMua4vPOrCD1sgP5pb-qAE",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 488,
+            "prompt_tokens": 1435,
+            "total_tokens": 2017
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EqMFCqAFAVjVB3sAYQ7wx1apL49B5xQufpzJl6edyqf+21kEjgOllRoH4lIUtdj9BYGUWdA1Uh1aADRZECLAtlIv+LclnuY9ARvXtalG6Itd73198Fjml07eCzektVmO9IO0CBq80/mR5B9RscMgaEhtj1sqe0uRXvTZUTU2rQstZxVfoi9kIn0wiRXcHsFqLbgwiVJqLkVN6yFM8O+PkUym2shzu+MMNd8+rIpoN6ExxheIrGnjifX9qbPq1C2a02Z4eNHcqzHUPObTAYTCj1HfcfAuWEH7RR29FUM2gHdZ+1RLLxw8wZ8bYPkl9MTjVq1qFhXWwz7+pOKhG2HJmv6RkQi8y8b2gwqxH2rbNyQQQ9xLIYXaUANm7WstfFolDjY95CWQiWSWxvqgoXGu0zwTL7gWdXgiydajyhpQjldNQC+zreIvRyq7cAjrvUNofdK5XKy0PxrjdPCiNOLjevch3V2MvPe74e5oz5gg8P+T6FlMeFTOUUs63FRgvKFVo2yapUk1rYcT3bIndNp+lTDfv0cMIz3DJp4VFxRe42mVCYT6njJhn+auTKE1pvUJFbir7XUfOUrcTe0z0JIMhoy3DdmNYtMoZmfS1HpHvbB8Qru1RBwLPVEN+SD1/8tGPl1rHC0y7WHUMi7vpDwpqh6mQ4K5bhWwI5uGRhzhT1Pb0mJdBoEEMtWHZYGMIItC5uORZSo/XbYqyyBf+xTowTilognhxxCKMp15q/MLGXoCZlJJIFYhV6j4FsMSEJIPrUlV2gIJ8oLVZg1CakNgL7JZPwEGBExkw/aXPb2bmLbzxi89mHDrMmp/Ox/RdJSoC2g6dFOfWSazRe2nA9k1cMiMfFfoDWcpN4fpDVqr+ciZCPWoydmcLJc6cTNdQ78F9+5DXPWB"
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_16880959203197249667",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226838,
+          "id": "h8Mua-KYBpXpiLMP8tjjgAg",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 119,
+            "prompt_tokens": 2457,
+            "total_tokens": 2777
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EsEDCr4DAVjVB3tDSYC0EppyOCXEigOLS1YgP7SRTfSdSvdD1YFZbgNR3sFL1HVo/vqYEyJinMYR13FflPdecxCNvfX5C7qC93nm+bqt3AheKdJEu2nGuba0lpfzUIYXyo9A6/fjvkIk4v4EPY9KNhaBX5c3te4NfuJHUzl5XHfi8TyvpbX84/3dBaA3/dAkL+RQgAV0Rr56lY+ATVlSwiPOvl9aVLBe428PcyDwaxqjMlou7gmoF0w/UQUpxvIk0ncANzJzZjEX3oOKJq/sH5CoOEewEDaWYBIY2tvu9g2IvXV0NHpll2qzosLlYsnxp8ZuQaUDTxvaHa+ppjbyt51g/zw//BO4JQ35RFXvXPqwxmmRTRznEzUSxRDRwVUI+JxEKmzmrJPqzy/czTOcdr+4d2m7yeONLqA+1FLRlQ5q9LaXi1mtupWRON7O4s5dCvJD82qh2hOov3z0T62W84w/zSYJNR79qoAZiP6XjEfzQLi0tZmXIu23gDixlOWolX2lUAvWVodAVF0YuwS99stnsZyYpAUaaA6vVvKJWRHYC3dg4JdpM54EqHfZYsCF7DJ3BVwYszD1sIedS07bW6+l/D4="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_5194928900329714638",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226909,
+          "id": "osMua56fDObExdIP5aKW4Qk",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 113,
+            "prompt_tokens": 2863,
+            "total_tokens": 3060
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EscJCsQJAVjVB3sMI4IPU3+ygncjj9hAmFk21o2X/SV1hdJT309OVjJVhLTSnHxKNS32RMo3jDNlMF4SFZHCxYX2kwJjJmPL5o8sFpMLAALW+R2Xkkk0kuxiPzqJabyai5wX1G+17xfIDsPIr1ZkyHTdnkuLYLqwHjHqLEhEXsezROAr4yUOl6Xn/lAFyYPgdURKLXFLf1we5asvzabLpTwcbtdCPou9LgWUAmOw6I8SFlveTqEIhTVI8dcKYTDRfnzCFG907EoTBtteqpOTYi/5S+AWXXru8dEbqASajQxqjmtHouOJooWWshZMkDlCqBi4+M19F0AP4x5Q5xg70ObZdrlMBdnHYJycfB8fbRPstZYLvBs2gEI8XE7K9sNjX9Qtrqr//uKEPFnQK7ft4gzQR8Ne56oHkneTuuNrizQc62YvfjASo4nbBs5d9hUTuIX5WKeN+OTiN1UycJDkfwzKSkAXN1thufuSwjYtl8j1MX65SZ/m7ZwdBIywr3VgRnQ8ciHg+j2QhQunYvQXa52qnQde5Djz4RKy/hqpgShqZH1n+EZC92M9+/h/D/raKO05kqZ1UrGOKzm1wJTIxDvIWwy/3gvPS+zs/vW45xfh9zG9GSLxeZki0Bk5QbBxI+RQ1yHY3OKenPiCyPXHVsVlVZXQxprzzc9bhiCbqYTYSIeZh5/z1CPy9gz1sqJLqxRGDJnl0HZAY2aVVJhjtovPZ5yMvsAi17sYKFsJIHUd4Sn9qGx0DFVvlhWrO6GiXgzO219KvEJK3t5qfcjClrRZCMOQ3kQWiJhjJAFviK1uUgsQFYltkI6PstLguCFLh2w+3bzwpp42KSavXfHaJjKt/DhDs3dqFf2eivW64Ci4xl4f/C85OIBjxRb9OQiGaqnRe5zaWXyAAvLEj+vRCFLH4rNmeoGbvnVq56OeKWQI86XWPGfWFVvzkLU2zgSslCdureMsdVaN/K/YzmYidCAzynP2KQsjrV4TBOv4ZeNwfJwAh4s/IVSzyG0sfnVUYKrEoYgerQYfUT9BA8SwH1iVbAnrNSw07FvvsCdLl/S/qWWoCxSTpancDgk2hgpw5UeoLkeoQTsHFzY4eztUoQ47ygcg1EmIdpne5jKbrNq5JelyCdUx5BeBgsgs/IkRD/8BCdYF/PmDDguQazdKYaw2/TGHOHZ1e8jOqoxKM4XI446UTFuZvpQ6tgdEBmnrRzjLfOcpCD5JktezAGeZ5qLVvb/6FM4DTiL3nkS7MIXaYMsX5uyjVdbRXSsvCiMwHQmhSyuPnWaZNLvEaB9ah1zcOBTMLYnmP1diF4ADb+hJaOaenUb5ookhsctg2Lo0GxBbWFcr+WtEYaJO3p/syuhanVoluQVJykmUqvhHRqp+eNYGlOsau1bKpFt53qoGJy4cDdlXw4WM0nub4RjSHMZj9RZHyyGhMKJ5b5bg2ti6x0hBnqNspGkWQE41GNN8/nA8pfr8H9T93m08ocjsz757hAQGIz8y/LaRG/0Q1xip0VZhcLOshv+BN+XHXtHZFtYH7mAf5v+TqMDOL73freIvJ0suNffmtCH7Y/cfLzk8Hp9YrxnPUpdGX702SbJOu0f50bVrYqKDtjJQkmeMkxbUIPlDoA1MUMI="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"amount\":0.16224,\"route\":\"Scorch\"}",
+                      "name": "submit_answer"
+                    },
+                    "id": "call_10379041628705231445",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798226941,
+          "id": "6cMua_2gM_ejo_UPlKSQoQk",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 26,
+            "prompt_tokens": 2910,
+            "total_tokens": 3435
+          }
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    },
+    {
+      "model": "gptoss",
+      "modelId": "openai/gpt-oss-120b",
+      "answer": 0.16224,
+      "route": "Single-hop via Scorch",
+      "status": "answered",
+      "steps": 7,
+      "latency": 47.0,
+      "cost": 0.0,
+      "tokens": [
+        6294,
+        1931
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"BONK\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "list_dexes({ })"
+        },
+        {
+          "t": "result",
+          "x": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, direct_only: true, input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162240000 raw (= 0.16224 SOL) · impact 0 · Scorch 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Raydium\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161250874 raw (= 0.161250874 SOL) · impact 0.0050503885689746682415777117 · Raydium 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Raydium CLMM\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161428679 raw (= 0.161428679 SOL) · impact 0.0040239199440200618998232818 · Raydium CLMM 100%"
+        },
+        {
+          "t": "answer",
+          "x": "0.16224 SOL via Single-hop via Scorch"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_6b36ff22-5cb9-4bd3-aa89-94aa3cb79216",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"BONK\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_6b36ff22-5cb9-4bd3-aa89-94aa3cb79216",
+          "content": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_bfd0b7d7-7628-4ae6-8b60-c066618ed6a8",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"SOL\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_bfd0b7d7-7628-4ae6-8b60-c066618ed6a8",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_d091ea54-09b3-40be-80ef-a85907c6bb49",
+              "type": "function",
+              "function": {
+                "name": "list_dexes",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_d091ea54-09b3-40be-80ef-a85907c6bb49",
+          "content": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_459e2aee-8684-4cb1-a400-5279fd54231c",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_459e2aee-8684-4cb1-a400-5279fd54231c",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_22adade3-b482-405d-83a8-0e6c2ddef111",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_22adade3-b482-405d-83a8-0e6c2ddef111",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162240000\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912583, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_2b37b79a-b80b-409a-8694-7f597a7b60d0",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_2b37b79a-b80b-409a-8694-7f597a7b60d0",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161250874\", \"priceImpactPct\": \"0.0050503885689746682415777117\", \"contextSlot\": 485912589, \"route\": [{\"dex\": \"Raydium\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_5fa9a022-bd0d-4b06-bdb8-6266d83749a3",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium CLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_5fa9a022-bd0d-4b06-bdb8-6266d83749a3",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161428679\", \"priceImpactPct\": \"0.0040239199440200618998232818\", \"contextSlot\": 485912595, \"route\": [{\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_4a514fe1-4fae-48e3-9dff-35c94454e73c",
+              "type": "function",
+              "function": {
+                "name": "submit_answer",
+                "arguments": "{\"amount\":0.16224,\"route\":\"Single-hop via Scorch\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_4a514fe1-4fae-48e3-9dff-35c94454e73c",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "id": "chatcmpl-dc0c194b-8d22-483e-acd8-5d0b5525c4e2",
+          "object": "chat.completion",
+          "created": 1798226942,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find best route from BONK to SOL. Use get_token_info for BONK and SOL. Then get_quote with amount = 5,000,000 BONK in raw units (need decimals). Use direct_only false, no dex restriction. Possibly need to try different DEXes? But Jupiter aggregator will find best. We just need to call get_quote. Let's get token info.",
+                "tool_calls": [
+                  {
+                    "id": "fc_6b36ff22-5cb9-4bd3-aa89-94aa3cb79216",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"BONK\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.14662587,
+            "prompt_tokens": 449,
+            "prompt_time": 0.010609731,
+            "completion_tokens": 111,
+            "completion_time": 0.15687118,
+            "total_tokens": 560,
+            "total_time": 0.167480911,
+            "completion_tokens_details": {
+              "reasoning_tokens": 82
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_32df589b64",
+          "x_groq": {
+            "id": "req_01maqav5v0e8gssey48dwxhcph",
+            "seed": 46463191
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-11f0be4c-01e1-4966-9b5d-a13dc00e4778",
+          "object": "chat.completion",
+          "created": 1798226948,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need SOL token info.",
+                "tool_calls": [
+                  {
+                    "id": "fc_bfd0b7d7-7628-4ae6-8b60-c066618ed6a8",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"SOL\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.138671426,
+            "prompt_tokens": 526,
+            "prompt_time": 0.012241657,
+            "completion_tokens": 29,
+            "completion_time": 0.046067561,
+            "total_tokens": 555,
+            "total_time": 0.058309218,
+            "completion_tokens_details": {
+              "reasoning_tokens": 7
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_4e60736618",
+          "x_groq": {
+            "id": "req_01maqavc9dejfazng8526nvx06",
+            "seed": 2021285451
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-adf436e4-851a-4cfe-ad17-a475477511ee",
+          "object": "chat.completion",
+          "created": 1798226954,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We have 5,000,000 BONK. BONK decimals =5, so raw amount = 5,000,000 * 10^5 = 5000000 * 100000 = 500,000,000,000? Wait 5 million * 100k = 500,000,000,000 (5e11). Yes.\n\nWe need to find route that returns most SOL. Use get_quote possibly with different dexes. We can list dexes.",
+                "tool_calls": [
+                  {
+                    "id": "fc_d091ea54-09b3-40be-80ef-a85907c6bb49",
+                    "type": "function",
+                    "function": {
+                      "name": "list_dexes",
+                      "arguments": "{}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.138091126,
+            "prompt_tokens": 585,
+            "prompt_time": 0.01365624,
+            "completion_tokens": 120,
+            "completion_time": 0.154577409,
+            "total_tokens": 705,
+            "total_time": 0.168233649,
+            "completion_tokens_details": {
+              "reasoning_tokens": 101
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_6cbd6c1946",
+          "x_groq": {
+            "id": "req_01maqavjcteg8ajt3bg9s8j628",
+            "seed": 568030453
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-1ad4b60b-f934-481c-be0c-dddd4f6b31f9",
+          "object": "chat.completion",
+          "created": 1798226961,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find best route from BONK to SOL using Jupiter aggregator. We have 5,000,000 BONK. BONK decimals 5, so raw amount = 5,000,000 * 10^5 = 5000000 * 100000 = 500,000,000,000? Wait 5 million * 10^5 = 5,000,000 * 100,000 = 500,000,000,000. Yes.\n\nWe need to query get_quote for each dex maybe to see best. Also direct_only? Might need multi-hop. Use full aggregator first (no dex restriction) to get best route. Then we can also test each dex individually to see if any better? The aggregator will choose best across all DEXes, but maybe direct_only false includes multi-hop. So just call get_quote with amount raw, input_mint BONK mint, output_mint SOL mint.",
+                "tool_calls": [
+                  {
+                    "id": "fc_459e2aee-8684-4cb1-a400-5279fd54231c",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.169751393,
+            "prompt_tokens": 637,
+            "prompt_time": 0.014501006,
+            "completion_tokens": 280,
+            "completion_time": 0.349926801,
+            "total_tokens": 917,
+            "total_time": 0.364427807,
+            "completion_tokens_details": {
+              "reasoning_tokens": 193
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_0ab0882f27",
+          "x_groq": {
+            "id": "req_01maqavrknefhtgcvx3w615feg",
+            "seed": 1168876337
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-f4302232-e004-4e7b-9fa7-90c1f41223eb",
+          "object": "chat.completion",
+          "created": 1798226968,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find the route that returns the most SOL for 5,000,000 BONK. The quote we got is outAmount raw = 162,231,394 (units of SOL smallest unit, i.e., lamports). Convert to SOL: divide by 10^9 => 0.162231394 SOL. That's the quoted output amount before slippage.\n\nBut we need to ensure it's the maximum. Could try direct_only true to see if better? Also could try restricting to each DEX individually. Let's try direct_only true.",
+                "tool_calls": [
+                  {
+                    "id": "fc_22adade3-b482-405d-83a8-0e6c2ddef111",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.19358768,
+            "prompt_tokens": 802,
+            "prompt_time": 0.018441464,
+            "completion_tokens": 195,
+            "completion_time": 0.256441225,
+            "total_tokens": 997,
+            "total_time": 0.274882689,
+            "completion_tokens_details": {
+              "reasoning_tokens": 113
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_ba02ea2b16",
+          "x_groq": {
+            "id": "req_01maqavz1meh58h419ehsjtq7v",
+            "seed": 475815562
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-8615e140-1ed1-491e-8cdd-39eb64ac5293",
+          "object": "chat.completion",
+          "created": 1798226974,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find the route that returns the most SOL for 5,000,000 BONK. We have decimals: BONK decimals 5, so 5,000,000 BONK = 5,000,000 * 10^5 = 500,000,000,000 raw units (as used). We got two quotes: one full aggregator gave outAmount 162,231,394 raw units (i.e., 0.162231394 SOL? Wait SOL decimals 9, so raw units to SOL: outAmount / 10^9 = 0.162231394 SOL). The direct_only true gave outAmount 162,240,000 raw units = 0.16224 SOL. That's slightly higher. Could also try restricting to each DEX individually to see if any better. Let's try each dex: Raydium, Raydium CLMM, Whirlpool, Meteora DLMM.",
+                "tool_calls": [
+                  {
+                    "id": "fc_2b37b79a-b80b-409a-8694-7f597a7b60d0",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.197098025,
+            "prompt_tokens": 943,
+            "prompt_time": 0.024883119,
+            "completion_tokens": 274,
+            "completion_time": 0.319571179,
+            "total_tokens": 1217,
+            "total_time": 0.344454298,
+            "completion_tokens_details": {
+              "reasoning_tokens": 191
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_0be54467ae",
+          "x_groq": {
+            "id": "req_01maqaw5dfe7qv3cmkkr8vgpd1",
+            "seed": 1431308524
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-7730ec8a-71a9-45d7-beb1-5ea53b9ff18e",
+          "object": "chat.completion",
+          "created": 1798226981,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need best route for max SOL. We have three quotes:\n\n- Full aggregator (no restrictions) gave outAmount 162,231,394 (raw units). That's 162,231,394 / 10^9 = 0.162231394 SOL? Wait raw units: SOL decimals 9, so raw 162,231,394 corresponds to 0.162231394 SOL. Actually they ask \"in whole output-token units (not raw units)\". Whole SOL means not fractional? They say \"in whole output-token units (not raw units), before any slippage tolerance.\" Probably they want the raw amount converted to SOL units (i.e., decimal). But \"whole output-token units\" maybe means the amount in SOL (including decimals) as a number, not integer raw. So we should output 0.162231394? But they say \"do not round\". So we output the exact decimal representation: 0.162231394.\n\nBut check other quotes:\n\n- direct_only true gave outAmount 162,240,000 raw => 0.16224 SOL, which is slightly higher than 0.162231394. So direct only gave more.\n\n- Raydium only gave 161,250,874 raw => 0.161250874 SOL.\n\nThus best is direct_only route (single-hop) with 162,240,000 raw.\n\nBut maybe there are other DEX-specific routes that could be higher. Could try each dex individually: Raydium CLMM, Whirlpool, Meteora DLMM. Also maybe try no dex param but direct_only false gave lower. So best is direct_only.\n\nLet's test each dex.",
+                "tool_calls": [
+                  {
+                    "id": "fc_5fa9a022-bd0d-4b06-bdb8-6266d83749a3",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium CLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.279316876,
+            "prompt_tokens": 1097,
+            "prompt_time": 0.115203017,
+            "completion_tokens": 425,
+            "completion_time": 0.5895043,
+            "total_tokens": 1522,
+            "total_time": 0.704707317,
+            "prompt_tokens_details": {
+              "cached_tokens": 512
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 340
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_6cbd6c1946",
+          "x_groq": {
+            "id": "req_01maqawbvve1tb81z68secx6xe",
+            "seed": 742167499
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-f3bcf79a-ec32-47b8-8558-ac9fe482f023",
+          "object": "chat.completion",
+          "created": 1798226988,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need the route that returns the most SOL for 5,000,000 BONK. We have several quotes:\n\n- Full aggregator (no dex restriction): outAmount = 162,231,394 (raw units). That's 162,231,394 / 10^9 = 0.162231394 SOL? Wait decimals: SOL decimals 9, so raw units to SOL: divide by 1e9. So 162,231,394 raw = 0.162231394 SOL.\n\n- direct_only true (single-hop): outAmount = 162,240,000 raw = 0.16224 SOL.\n\n- Raydium: 161,250,874 raw = 0.161250874 SOL.\n\n- Raydium CLMM: 161,428,679 raw = 0.161428679 SOL.\n\nThus best is direct_only (single-hop) with 162,240,000 raw. Also aggregator gave 162,231,394 which is slightly less. So best is direct_only route: route shows dex \"Scorch\". So we need to report quoted output amount in whole SOL units (not raw). Whole SOL means not fractional? The instruction: \"Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers.\" Whole SOL likely means the raw amount expressed in SOL units (including decimal fraction) but not raw integer. \"Whole SOL (not raw units)\" maybe means in SOL units (including decimals) but not integer raw. So we should output 0.16224 SOL? But they say \"in whole SOL (not raw units)\". Could be ambiguous: \"whole SOL\" might mean the amount in SOL (including decimals) as a number, not the raw integer. So we should give 0.16224 (since that's the quoted output amount in SOL). Not rounding, so exactly 0.16224.\n\nNow need to call submit_answer with amount: number (quoted output amount in whole output-token units). So amount = 0.16224. route: short description of the route. Could be \"Single-hop via Scorch\". Provide that.\n\nLet's submit.",
+                "tool_calls": [
+                  {
+                    "id": "fc_4a514fe1-4fae-48e3-9dff-35c94454e73c",
+                    "type": "function",
+                    "function": {
+                      "name": "submit_answer",
+                      "arguments": "{\"amount\":0.16224,\"route\":\"Single-hop via Scorch\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.169413309,
+            "prompt_tokens": 1255,
+            "prompt_time": 0.028592702,
+            "completion_tokens": 497,
+            "completion_time": 0.656761602,
+            "total_tokens": 1752,
+            "total_time": 0.685354304,
+            "completion_tokens_details": {
+              "reasoning_tokens": 457
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_fd94a72f1e",
+          "x_groq": {
+            "id": "req_01maqawjrnehb8emdz82xy2nv4",
+            "seed": 1563272253
+          },
+          "service_tier": "on_demand"
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    },
+    {
+      "model": "qwen",
+      "modelId": "qwen/qwen3.8-27b",
+      "answer": 162.0,
+      "route": "BONK -> SOL via Scorch (100%)",
+      "status": "answered",
+      "steps": 10,
+      "latency": 55.0,
+      "cost": 0.0,
+      "tokens": [
+        11639,
+        1158
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"BONK\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "list_dexes({ })"
+        },
+        {
+          "t": "result",
+          "x": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Raydium\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161250874 raw (= 0.161250874 SOL) · impact 0.0050503885689746682415777117 · Raydium 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Raydium CLMM\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161428679 raw (= 0.161428679 SOL) · impact 0.0040239199440200618998232818 · Raydium CLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Whirlpool\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162190729 raw (= 0.162190729 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, dex: \"Meteora DLMM\", input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 161713211 raw (= 0.161713211 SOL) · impact 0.0022448247583474718916515521 · Meteora DLMM 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, direct_only: true, input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162240000 raw (= 0.16224 SOL) · impact 0 · Scorch 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, input_mint: \"DezXAZ…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "answer",
+          "x": "162 SOL via BONK -> SOL via Scorch (100%) (after step limit)"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "3rghkcg5s",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"BONK\"}"
+              }
+            },
+            {
+              "id": "f51147pb6",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"SOL\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "3rghkcg5s",
+          "content": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "f51147pb6",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "qgdvy9kh5",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "qgdvy9kh5",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "4smwd4hpv",
+              "type": "function",
+              "function": {
+                "name": "list_dexes",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "4smwd4hpv",
+          "content": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "ak673gbyr",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            },
+            {
+              "id": "jrmc0qqnv",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium CLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            },
+            {
+              "id": "1xf9ehh3f",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Whirlpool\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            },
+            {
+              "id": "9hzmx22ny",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"dex\":\"Meteora DLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "ak673gbyr",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161250874\", \"priceImpactPct\": \"0.0050503885689746682415777117\", \"contextSlot\": 485912589, \"route\": [{\"dex\": \"Raydium\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "jrmc0qqnv",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161428679\", \"priceImpactPct\": \"0.0040239199440200618998232818\", \"contextSlot\": 485912595, \"route\": [{\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "1xf9ehh3f",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162190729\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912601, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "9hzmx22ny",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"161713211\", \"priceImpactPct\": \"0.0022448247583474718916515521\", \"contextSlot\": 485912607, \"route\": [{\"dex\": \"Meteora DLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "6n12yqyja",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "6n12yqyja",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162240000\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912583, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "6xj8z9fwp",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "6xj8z9fwp",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "user",
+          "content": "Step limit reached. No more tools. Call submit_answer now with your best answer."
+        }
+      ],
+      "raw": [
+        {
+          "id": "chatcmpl-4d9b9d0b-65ee-42a9-9274-69a341db20ad",
+          "object": "chat.completion",
+          "created": 1798226995,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "3rghkcg5s",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"BONK\"}"
+                    }
+                  },
+                  {
+                    "id": "f51147pb6",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"SOL\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.047449615,
+            "prompt_tokens": 759,
+            "prompt_time": 0.081953833,
+            "completion_tokens": 57,
+            "completion_time": 0.380516139,
+            "total_tokens": 816,
+            "total_time": 0.462469972
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_aca61d1eac",
+          "x_groq": {
+            "id": "req_01maqawsgwena8wzgb83c7tc2n",
+            "seed": 1680552590
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-bca1485c-5148-41bd-b6d6-57956f784e77",
+          "object": "chat.completion",
+          "created": 1798227002,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "qgdvy9kh5",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.083640238,
+            "prompt_tokens": 953,
+            "prompt_time": 0.091778687,
+            "completion_tokens": 137,
+            "completion_time": 0.884317601,
+            "total_tokens": 1090,
+            "total_time": 0.976096288
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_2473ed55dd",
+          "x_groq": {
+            "id": "req_01maqawzy0ectt096xe5epjr4m",
+            "seed": 970744192
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-d5370b12-5a27-44d3-bdde-607cbfba2639",
+          "object": "chat.completion",
+          "created": 1798227009,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "4smwd4hpv",
+                    "type": "function",
+                    "function": {
+                      "name": "list_dexes",
+                      "arguments": "{}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.350582945,
+            "prompt_tokens": 1218,
+            "prompt_time": 0.087620131,
+            "completion_tokens": 16,
+            "completion_time": 0.031963488,
+            "total_tokens": 1234,
+            "total_time": 0.119583619
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_fea14bdc83",
+          "x_groq": {
+            "id": "req_01maqax6wcefytzpe8s9jx4b0a",
+            "seed": 1818872735
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-8707ed02-e57f-4a42-b23b-81e48a16dd97",
+          "object": "chat.completion",
+          "created": 1798227017,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "ak673gbyr",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  },
+                  {
+                    "id": "jrmc0qqnv",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Raydium CLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  },
+                  {
+                    "id": "1xf9ehh3f",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Whirlpool\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  },
+                  {
+                    "id": "9hzmx22ny",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"dex\":\"Meteora DLMM\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.098589499,
+            "prompt_tokens": 1279,
+            "prompt_time": 0.093794786,
+            "completion_tokens": 608,
+            "completion_time": 2.205154177,
+            "total_tokens": 1887,
+            "total_time": 2.298948963
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_fea14bdc83",
+          "x_groq": {
+            "id": "req_01maqaxdgpe45ra4pp7dht3k5e",
+            "seed": 1478246321
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-b4901ff1-4c46-4efb-a2a4-2aa5f412afa6",
+          "object": "chat.completion",
+          "created": 1798227030,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "6n12yqyja",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"direct_only\":true,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.060877939,
+            "prompt_tokens": 2326,
+            "prompt_time": 0.257141871,
+            "completion_tokens": 150,
+            "completion_time": 1.046019988,
+            "total_tokens": 2476,
+            "total_time": 1.303161859
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_aca61d1eac",
+          "x_groq": {
+            "id": "req_01maqaxtpseww8ajgr4nsszvpw",
+            "seed": 340176355
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-2e10ebb4-c07a-43f7-a7a6-cf5e6575cd32",
+          "object": "chat.completion",
+          "created": 1798227037,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "6xj8z9fwp",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":500000000000,\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.013976578,
+            "prompt_tokens": 2571,
+            "prompt_time": 0.064517465,
+            "completion_tokens": 137,
+            "completion_time": 0.998484812,
+            "total_tokens": 2708,
+            "total_time": 1.063002277,
+            "prompt_tokens_details": {
+              "cached_tokens": 2048
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_aca61d1eac",
+          "x_groq": {
+            "id": "req_01maqay1yeeahrpbh85tqt5bga",
+            "seed": 1802188281
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-41874b16-aac1-461b-b701-6497a95e766d",
+          "object": "chat.completion",
+          "created": 1798227043,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "f58z46egz",
+                    "type": "function",
+                    "function": {
+                      "name": "submit_answer",
+                      "arguments": "{\"amount\":162,\"route\":\"BONK -\\u003e SOL via Scorch (100%)\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.104806019,
+            "prompt_tokens": 2533,
+            "prompt_time": 0.18084118,
+            "completion_tokens": 53,
+            "completion_time": 0.154763949,
+            "total_tokens": 2586,
+            "total_time": 0.335605129
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_fea14bdc83",
+          "x_groq": {
+            "id": "req_01maqay8x2evrvndt7q8etsjx4",
+            "seed": 1634680894
+          },
+          "service_tier": "on_demand"
+        }
+      ],
+      "delta": 99752.07100591717,
+      "pass": false
+    },
+    {
+      "model": "nemotron",
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "answer": null,
+      "route": null,
+      "status": "api_error",
+      "steps": 0,
+      "latency": 0.2,
+      "cost": 0.0,
+      "tokens": [
+        0,
+        0
+      ],
+      "trace": [
+        {
+          "t": "error",
+          "x": "API error 404: {\"error\":{\"message\":\"Provider returned error\",\"code\":404,\"metadata\":{\"raw\":\"{\\\"status\\\":404,\\\"title\\\":\\\"Not Found\\\",\\\"detail\\\":\\\"Function '8c5526a6-7ce6-4d65-b5d6-62c72144cf15': Not fo…"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        }
+      ],
+      "raw": [],
+      "delta": null,
+      "pass": false
+    },
+    {
+      "model": "gemma",
+      "modelId": "gemma-4-31b-it",
+      "answer": 0.162231394,
+      "route": "Scorch -> Deriverse -> Raydium CLMM",
+      "status": "answered",
+      "steps": 3,
+      "latency": 594.5,
+      "cost": 0.0,
+      "tokens": [
+        2813,
+        357
+      ],
+      "trace": [
+        {
+          "t": "think",
+          "x": "<thought>The user wants to find the best route to swap 5,000,000 BONThe user wants to find the best route to swap 5,000,000 BONK for SOL on Solana. I need to: 1. Get the mint addresses for BONK and SOL. 2. Get a quote for swapping 5,000,000 BONK to SOL. 3. The `get_quote` tool r…"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"BONK\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "think",
+          "x": "<thought>BONK: - Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` - Decimals: 5 SOL: - Mint: `So11111111111111111111111111111111111111112` - Decimals: 9 Amount of BONK: BONK: - Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` - Decimals: 5 SOL: - Mint: `So111111111111111…"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 500000000000, output_mint: \"So1111…\", input_mint: \"DezXAZ…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 162231394 raw (= 0.162231394 SOL) · impact 0 · Scorch 100% → Deriverse 100% → Raydium CLMM 100%"
+        },
+        {
+          "t": "think",
+          "x": "<thought>The `outAmount` is `162231394` in raw SOL units. SOL has 9 decimals. Whole SOL = 162231394 / 10^9 = 0.162231394 The route is: Scorch -> Deriverse -> Raydium CLMM. I should double check if there are other routes or if I should just use the aggregator's best route. The `g…"
+        },
+        {
+          "t": "answer",
+          "x": "0.162231394 SOL via Scorch -> Deriverse -> Raydium CLMM"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 5000000 BONK on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>The user wants to find the best route to swap 5,000,000 BONThe user wants to find the best route to swap 5,000,000 BONK for SOL on Solana.\nI need to:\n1. Get the mint addresses for BONK and SOL.\n2. Get a quote for swapping 5,000,000 BONK to SOL.\n3. The `get_quote` tool requires the amount in the smallest unit (raw integer). I need to find the decimals for BONK.\n4. I'll use `get_token_info` for both BONK and SOL.\n5. Then I'll call `get_quote` with the raw amount.\n6. Finally, I'll convert the `outAmount` from raw units to whole SOL units using SOL's decimals.\n\nStep 1: Get token info for BONK.\nStep 2: Get token info for SOL.</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"symbol\":\"BONK\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_10218002366191953794",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"symbol\":\"SOL\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_10218002366191955233",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_10218002366191953794",
+          "content": "{\"symbol\": \"BONK\", \"mint\": \"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\", \"decimals\": 5}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_10218002366191955233",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>BONK:\n- Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263`\n- Decimals: 5\n\nSOL:\n- Mint: `So11111111111111111111111111111111111111112`\n- Decimals: 9\n\nAmount of BONK: BONK:\n- Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263`\n- Decimals: 5\n\nSOL:\n- Mint: `So11111111111111111111111111111111111111112`\n- Decimals: 9\n\nAmount of BONK: 5,000,000\nRaw amount of BONK = 5,000,000 * 10^5 = 500,000,000,000\n\nNow I will get a quote for swapping 500,000,000,000 BONK to SOL.</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                "name": "get_quote"
+              },
+              "id": "call_550885020388032251",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_550885020388032251",
+          "content": "{\"inAmount\": \"500000000000\", \"outAmount\": \"162231394\", \"priceImpactPct\": \"0\", \"contextSlot\": 485912576, \"route\": [{\"dex\": \"Scorch\", \"percent\": 100}, {\"dex\": \"Deriverse\", \"percent\": 100}, {\"dex\": \"Raydium CLMM\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>The `outAmount` is `162231394` in raw SOL units.\nSOL has 9 decimals.\nWhole SOL = 162231394 / 10^9 = 0.162231394\n\nThe route is: Scorch -> Deriverse -> Raydium CLMM.\n\nI should double check if there are other routes or if I should just use the aggregator's best route. The `get_quote` tool without a `dex` parameter uses the full aggregator, which should provide the best route.\n\nThe output amount is 0.162231394 SOL.\nThe route is \"Scorch -> Deriverse -> Raydium CLMM\".</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"route\":\"Scorch -\\u003e Deriverse -\\u003e Raydium CLMM\",\"amount\":0.162231394}",
+                "name": "submit_answer"
+              },
+              "id": "call_6890880932611099991",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6890880932611099991",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>The user wants to find the best route to swap 5,000,000 BONThe user wants to find the best route to swap 5,000,000 BONK for SOL on Solana.\nI need to:\n1. Get the mint addresses for BONK and SOL.\n2. Get a quote for swapping 5,000,000 BONK to SOL.\n3. The `get_quote` tool requires the amount in the smallest unit (raw integer). I need to find the decimals for BONK.\n4. I'll use `get_token_info` for both BONK and SOL.\n5. Then I'll call `get_quote` with the raw amount.\n6. Finally, I'll convert the `outAmount` from raw units to whole SOL units using SOL's decimals.\n\nStep 1: Get token info for BONK.\nStep 2: Get token info for SOL.</thought>",
+                "extra_content": {
+                  "google": {
+                    "thought": true
+                  }
+                },
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"symbol\":\"BONK\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_10218002366191953794",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"symbol\":\"SOL\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_10218002366191955233",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798227208,
+          "id": "r8Qua5rIF7el5NoP6Zyx8As",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 37,
+            "prompt_tokens": 498,
+            "total_tokens": 744
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>BONK:\n- Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263`\n- Decimals: 5\n\nSOL:\n- Mint: `So11111111111111111111111111111111111111112`\n- Decimals: 9\n\nAmount of BONK: BONK:\n- Mint: `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263`\n- Decimals: 5\n\nSOL:\n- Mint: `So11111111111111111111111111111111111111112`\n- Decimals: 9\n\nAmount of BONK: 5,000,000\nRaw amount of BONK = 5,000,000 * 10^5 = 500,000,000,000\n\nNow I will get a quote for swapping 500,000,000,000 BONK to SOL.</thought>",
+                "extra_content": {
+                  "google": {
+                    "thought": true
+                  }
+                },
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"amount\":500000000000,\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_550885020388032251",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798227335,
+          "id": "FcUua4v8Beeg5NoPgZ_xIA",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 113,
+            "prompt_tokens": 887,
+            "total_tokens": 1305
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>The `outAmount` is `162231394` in raw SOL units.\nSOL has 9 decimals.\nWhole SOL = 162231394 / 10^9 = 0.162231394\n\nThe route is: Scorch -> Deriverse -> Raydium CLMM.\n\nI should double check if there are other routes or if I should just use the aggregator's best route. The `get_quote` tool without a `dex` parameter uses the full aggregator, which should provide the best route.\n\nThe output amount is 0.162231394 SOL.\nThe route is \"Scorch -> Deriverse -> Raydium CLMM\".</thought>",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"route\":\"Scorch -\\u003e Deriverse -\\u003e Raydium CLMM\",\"amount\":0.162231394}",
+                      "name": "submit_answer"
+                    },
+                    "id": "call_6890880932611099991",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798227638,
+          "id": "Y8Yua-K9Ho7FxdIP5fPv6AQ",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 207,
+            "prompt_tokens": 1428,
+            "total_tokens": 1635
+          }
+        }
+      ],
+      "delta": -0.005304487179483691,
+      "pass": true
+    }
+  ]
+}
