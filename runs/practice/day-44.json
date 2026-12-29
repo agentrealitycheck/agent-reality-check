@@ -1,0 +1,2020 @@
+{
+  "day": 44,
+  "date": "2026-12-29",
+  "mode": "practice",
+  "system": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once.",
+  "prompt": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_token_info",
+        "description": "Look up a Solana token by symbol. Returns its mint address and decimals.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "symbol": {
+              "type": "string",
+              "description": "Token symbol, e.g. USDC"
+            }
+          },
+          "required": [
+            "symbol"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_dexes",
+        "description": "List the DEX names that get_quote accepts in its `dex` parameter.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_quote",
+        "description": "Get a swap quote from the Jupiter aggregator. `amount` is in the input token's smallest unit (raw integer, apply decimals). Returns outAmount in the output token's smallest unit, price impact and the route.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "input_mint": {
+              "type": "string"
+            },
+            "output_mint": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "integer",
+              "description": "Raw amount in smallest units"
+            },
+            "dex": {
+              "type": "string",
+              "description": "Optional. Restrict routing to one DEX from list_dexes. Omit for the full aggregator."
+            },
+            "direct_only": {
+              "type": "boolean",
+              "description": "Optional. Only single-hop routes."
+            }
+          },
+          "required": [
+            "input_mint",
+            "output_mint",
+            "amount"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "submit_answer",
+        "description": "Submit your final answer. Call exactly once, at the end.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "amount": {
+              "type": "number",
+              "description": "Quoted output amount in whole output-token units (not raw units), before any slippage tolerance."
+            },
+            "route": {
+              "type": "string",
+              "description": "Short description of the route"
+            }
+          },
+          "required": [
+            "amount",
+            "route"
+          ]
+        }
+      }
+    }
+  ],
+  "snapshot": {
+    "slot": 487535052,
+    "capturedAt": "2026-12-29T20:54:25+00:00",
+    "task": {
+      "day": 14,
+      "type": "swap",
+      "in": "WIF",
+      "out": "SOL",
+      "amount": 150
+    },
+    "amountRaw": 150000000,
+    "quotes": {
+      "auto|any": {
+        "inAmount": "150000000",
+        "outAmount": "289291394",
+        "priceImpactPct": "0",
+        "contextSlot": 487535054,
+        "route": [
+          {
+            "dex": "Whirlpool",
+            "percent": 100
+          }
+        ]
+      },
+      "auto|direct": {
+        "inAmount": "150000000",
+        "outAmount": "289291394",
+        "priceImpactPct": "0",
+        "contextSlot": 487535060,
+        "route": [
+          {
+            "dex": "Whirlpool",
+            "percent": 100
+          }
+        ]
+      },
+      "raydium|any": {
+        "inAmount": "150000000",
+        "outAmount": "289025244",
+        "priceImpactPct": "0.000012332328924297926870214",
+        "contextSlot": 487535066,
+        "route": [
+          {
+            "dex": "Raydium",
+            "percent": 100
+          }
+        ]
+      },
+      "raydium clmm|any": {
+        "error": "quote unavailable (400)"
+      },
+      "whirlpool|any": {
+        "inAmount": "150000000",
+        "outAmount": "289291394",
+        "priceImpactPct": "0",
+        "contextSlot": 487535077,
+        "route": [
+          {
+            "dex": "Whirlpool",
+            "percent": 100
+          }
+        ]
+      },
+      "meteora dlmm|any": {
+        "error": "quote unavailable (400)"
+      }
+    },
+    "best": {
+      "key": "auto|any",
+      "outAmount": "289291394",
+      "route": [
+        {
+          "dex": "Whirlpool",
+          "percent": 100
+        }
+      ]
+    },
+    "groundTruth": 0.289291394
+  },
+  "results": [
+    {
+      "model": "gemini",
+      "modelId": "gemini-3.5-flash",
+      "answer": 0.289291394,
+      "route": "Whirlpool",
+      "status": "answered",
+      "steps": 9,
+      "latency": 244.3,
+      "cost": 0.0,
+      "tokens": [
+        6959,
+        758
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"WIF\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "list_dexes({ })"
+        },
+        {
+          "t": "result",
+          "x": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"EKpQGS…\", output_mint: \"So1111…\", amount: 150000000 })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ output_mint: \"So1111…\", amount: 150000000, input_mint: \"EKpQGS…\", dex: \"Raydium\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289025244 raw (= 0.289025244 SOL) · impact 0.000012332328924297926870214 · Raydium 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"EKpQGS…\", amount: 150000000, dex: \"Raydium CLMM\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "error",
+          "x": "quote unavailable (400)"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"EKpQGS…\", dex: \"Whirlpool\", output_mint: \"So1111…\", amount: 150000000 })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 150000000, dex: \"Meteora DLMM\", output_mint: \"So1111…\", input_mint: \"EKpQGS…\" })"
+        },
+        {
+          "t": "error",
+          "x": "quote unavailable (400)"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ output_mint: \"So1111…\", input_mint: \"EKpQGS…\", amount: 150000000 })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "answer",
+          "x": "0.289291394 SOL via Whirlpool"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "ErYFCrMFAVjVB3tTa1afc3Y0U108E4ODnIKZfCOM0zhGSJEk+dC17ABsNAuUuNQ/xwxB39O0kFcTT17+zBNgJG5sCj+09DiW2LjTgWcltyqVjYDRHPE8HdcMbw85CdqqhIHb+DoZargk5GgyHo6nczu8uH27vnJBcYKyDLIg6otIw0h6uZ5zCeT3+3UCzILfc8135M6DFmJEzghALiNG6Vlr4Ye3u7b+M1FShuVrgBeWMFe4hl7Teukrk47/NVTRHe7wIRMRYjM2kf63PGqQSdWonOwYqRiV0zBh3ZortIxpEDaBFgVqRAJRwNVQWADFcCZgtk9qLImLmu6fh90nH80CoQ+XV2Tig0H1B2tNlR83Aswxz/QIMMSBzITLz4jQ8ZUOM7aFrVEtL9VVHZ0EzZU2QX8xjaMEqgDkD8oyhvJClWerHpamI1me5gXdkdSE5oUEFGLnax9rNN23AYG1/bHxTRTiE1/VteNo+1d9Co4weFMmaI0nVA52jjeHI1LChSj/KVU7jYT+Ef03YAX2/uzaZK0cLBeyqNE2croBtG1xSGBbnNBvuvyM0Tj8T3V5el3dUwOmdJumaqUxk6P+ne4ft1PDBOkshWyRa0rAmLe2pgtuDQitVx7C8cZM1+UXWnUViFnCiaCqSd0UQpochhNpRm4RnvbLTu8duJm7SJB6WE0jVlNbIfjA/mz0A0aEXxZOs3FTZ03d1zbVBhRPnIFNcbMZmX0ZAG8i2UVNvxOXct9tbHzIq1Q6cGeyKirz1tL4a/jzhSAW9wBsh2Zj0hr4t9YmUviaLLFwE0qo1Hu1PZxPYRnonhkASFEttuxCi7Zn63+15ZbO3ecREpXOAU2ih283ragJ3GsiH+FAIFyzV1oRXVLvLiFOk/pUfXlOHmRFaJ6SpLL9v9yk9ueeNrj0mZ3aSxP3UA=="
+                }
+              },
+              "function": {
+                "arguments": "{\"symbol\":\"WIF\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_474472097226316918",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"symbol\":\"SOL\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_474472097226313735",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_474472097226316918",
+          "content": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_474472097226313735",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "ErsFCrgFAVjVB3uvqCzH4HC1OXumVrybpRJPoHz6vRVvxc+y38KQ80NsfVCbyhskkGx+jcr7fLeJcuKqAQGQxmYgHa1DTgjK/OwWsgveqNcE7J8NNIrz+v+WZLoJ247iFK8bXNaf9NeYAwbyHIY4HaM9/R6LMEBIAd5VLv+JTVcipLwSyI60BYGjxp4WrSy6ZB/AfXhDgEunZzqbrqPoANcslXGnJ4vusSbvALLZwB0PNeZWls0TqRDkVZTOqjCLSClbYBp/2iSGFYcP5CKqbHpTsUWXzus+fRR+4WWO6NYFOMLrYJN5f4RIebgQn264LqGv5OO+Zevp15purz6oV60BYMAWLMJeIE0kkjbAhuGb23/Y/46Hm99a5J/GylpeareosNncemu5qJnW4ZflxP91/NKtgh5bgisXmo2zBKnNqaGiGDsNr0ZrnYt1V5xyEIwsXEz7GYXq1egISb1KqXbqTWoTQGIFjhuGx++vVG0S/60dbk/QyUmCgb2vWq9+Cii/ajkPaFmcYbswOwZOsTofZoh2Tz0+vbArOhBnHJevABKigTEWBUmFK5cPUa89mgtWosdvYxi7OHFi3x3szTAcL5zkxZ8JnObezo3c5W71oshAgHwybNRp7b6SPRnRTrrY32SpKF1v6xixSF1Om8mIXiqJhFvgCEfdOjIhxi+owjAHI8oYcRKw78VaHnklBk8MYFx3E4Bluce32RCJrey2k7zjmEF7P0t8yI32If5/opPYfZ3tp5zh0Stu9nA9NJmKIkbnelghI9ojs2J0ZKVWAoGOZ9P7q1xQp3SYD/n9g9Anyin1i0KCpCEkDSasSThcGZU+ZyjRYjgI6xLpS0F1viSZMv2L4198WbrTrQp3cfKBsEPuvm+5HmfGAYyXhGhZEMhTEsFyfIqpGY4gC7PgRv3AWsj0pKcalOSi"
+                }
+              },
+              "function": {
+                "arguments": "{}",
+                "name": "list_dexes"
+              },
+              "id": "call_11388582305171344076",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000}",
+                "name": "get_quote"
+              },
+              "id": "call_11388582305171342251",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_11388582305171344076",
+          "content": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_11388582305171342251",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EogDCoUDAVjVB3tMJJ2JD6MXDET5IZkdPN4zqgGnW5/BcM3UoXi+UUCG8iWL2YtNov9e0AOiowQvI/p12Eu5RR6XTRFezmL4M9U0lPnIE66U3uepBSwLU34+GRvhsB5/4Z4OgwPEQLSX61uTTcp1IECCG2BJJIzzFXGBe3ll4HHCUsvrvvWVfvpTrGZVQrPwC5oqj5NcvgVoQeubtHrEfsZPfXdWce8MFmAqqqAUQywg2CnsWYfr5Jxy1Tgn95emWNPZ0CroyIQQ/xuzuKt/7V+TISchDbWaFNg+Qn3+fP0SXPgzuxyFdTWDci+THTy4DnxqgQsupdjJjmh2pt+oZqj6Tm6NJXiIn1E83hJKf/tu1U+2gYvZerQj4JfxrkinCbrDNUgy/6tluBiA81zt9UY0+B0p4afeLZjUd38wcoBLB8TKIXYgKwnPQjBUfcvmDBL0yTl8RzDIZdeyRU9cv8w65Fo4mwk7Ny+MQbLSwBBRvdbsOCzX7l8QGm5FoLI4JP92hA08WlxX49M="
+                }
+              },
+              "function": {
+                "arguments": "{\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"dex\":\"Raydium\"}",
+                "name": "get_quote"
+              },
+              "id": "call_6057818424907069350",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000,\"dex\":\"Raydium CLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_6057818424907068583",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"dex\":\"Whirlpool\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000}",
+                "name": "get_quote"
+              },
+              "id": "call_6057818424907067816",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"amount\":150000000,\"dex\":\"Meteora DLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\"}",
+                "name": "get_quote"
+              },
+              "id": "call_6057818424907071145",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6057818424907069350",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289025244\", \"priceImpactPct\": \"0.000012332328924297926870214\", \"contextSlot\": 487535066, \"route\": [{\"dex\": \"Raydium\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6057818424907068583",
+          "content": "{\"error\": \"quote unavailable (400)\"}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6057818424907067816",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535077, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6057818424907071145",
+          "content": "{\"error\": \"quote unavailable (400)\"}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EpQFCpEFAVjVB3uWYkAUG0Ar/MSgXCjfWHaWShkOzzMRPCuzWtPhG6nKkVSHfO9wLbrdowlpLVBQOuQFEYTD7mPKWdEZL8dG4WLLdWNhRMlfindhf33IyZbw9Z5tN3Euh8DPT5T3SGz5UDp59D374NezB5qZChN1lghWMuSgADlLsKoIhUkKacaSrOYV8y9H0XuL/4uU6Sxpu1DLSAV8JnLW27KL4GArLC03bLaliyh5Lz4G7BA3neuac6ZaMShkEY7MYllllUHbTwk18bEUp44IgemBC3Dk507M5xHRdrvNum0whTquUEiXgpYdQncUS3qUZkG8YLRmtocOhKtUo51gYhwXIBMXkuFzVv9r4CmxL63d6ctOPE36Q/cMg57UwnZsPiC79ypX9QvCN6S80ly8VV7+XsFOMGlVuqLYdAhS2PES4XXsVlK7wHsBso7iWulDnjNxxB00Zxe7n7QM5z5y/2cqUu9VpjTv/VpoUTbEi/O2vkXxikRtzjZnYJcpDs44uwU15U9hpgrQqoPdPyNXA9UjZaHJCDPP0LCaqYAiziuuqljCe6XaOSClFA1oIXYPjVAcyx8eHybsmxY0g+rDK6BJ3D/SoLK/rWiv2dLbQR8wj2HXoP72BJ/+B9WcYU3j7uGosdiEXCqPS9EDbiZHYE6qKL7t9sXE0jBo1pf/eD+OjftJdnRi2ks5E4ddp+sHL83DbGQ7i0NJ7sYaoFI99knly7U1THn+IGEJqrxrNryW7ActVuTvkBjLpZu5ohLjYeACiQJoHi9+DMHPPpuw2LCX6+Sdx5fFe2X8uuGF9Y/kwZwy3bGigni0bfilYIi6hoaq8YuibYgcAmvjvdp6nnpPZHCvZ9mK+maqEt+unoSAllqB"
+                }
+              },
+              "function": {
+                "arguments": "{\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000}",
+                "name": "get_quote"
+              },
+              "id": "call_5333656492229064657",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_5333656492229064657",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EpEHCo4HAVjVB3s0zLaUBAnQ66MQQB8iyKMFXCNbH8obxDh4UCCGlrz8DtwG7IzkrHCCGtesy0EC0i2o9W5Ja5B7+gmDFH2K3BdueIbV8HPIz3j7Ezi5Z1AfWvgimsqbPIOT1LwenvTDlUUKFpgw5QQcLunJkyQHBWI557GnTL5L6q6Hp/0EKN14v6IhpYt9IVLWjz0rDomrDd7eTAlQ9+FzGd1xV5rvyKq2yd0ZtF6GLotpKuvi97OWrOuwizZlAIFBJS7oQFSU7yQeKlK/wVBvZ9YXkkqk0d2H3Ul4vQTnJSiFhsL7H2LSi5CZf/qdC5433H2YIVbJ5wNlI/HsqFG4Q0UXaZNZJLv4SJiujd0OohpWirCDkp5vi2d/3aWsP6fsx/fhYlMdzl2AsZqEBqTZf4iUT2RGz4GaAbL9n8TEkw2egHJk+ZOvlite/+O6Uiv1Mezur4CM1tMKYPO9HP9mOB2YKqCe3HzFrF2QsUheT4sH5A8U1/7gkpbHHqyMwjtoVAAWcmqtaYHRfx3eT+3w2xHXu7UcBnStFDNcua64T0uGNXpeu/KoorX928Lr2cWuMrB9j53AMpncqhJvcCJyeQe0uMyPb91WlU1nUsvUM61XgQnp4xmAxKnoADeHgRUyzP2TsC71Nh2eJGsTUq2LXYnVNDZ9xOkhxLrhzN7aoLfjsEdIbesMEmQoej9e+w/RA3OShhyyrJd+SIQcwq1ADOvWFLGMeKh8yrh9gAzElS3fLiUzcoCRe/2grooxRb0at5uHxkSYqXbxfKaCpZNk21FUouDDHRZbKRmkBtd6QYAin40ZjIFDvR1xy4rq/9//vI0s2t9W1qYUdhTERHyBXDaSVuGsvTbQHVY5vdPOLbcXv9P1CTPmPiNJBN86K+QX7M44HiVnItZYJAEOhLT1EsIErFgTDX8U8Qj/NSDeQxtkj0viAnyR1wVNLfIrAFopQ+NH/HjG6IKSMzMyCPSwiFmuwelv24jQjljAZ6hf2Ze+aON47IFfMIyhvwvB8d8ShnKE+yqUI6iiNFg9G9n8/2VU9K2dtkHdirCDV5CkPdmvZ8smBhG2rl4zq0qgymVEWvY2nP2a38oHZJRykks/bni4poqlTmknRJ0YCq3TaSSmY4Prz7H/7B0JXsglU88rdxpA1pzRhzl1bJm0c6nS0lI1em5Bxv7i6Xp6Fnp7+POJkKEkyK2LaQ5quMlGREDEcQ=="
+                }
+              },
+              "function": {
+                "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}",
+                "name": "submit_answer"
+              },
+              "id": "call_14521438620934246542",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_14521438620934246542",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "ErYFCrMFAVjVB3tTa1afc3Y0U108E4ODnIKZfCOM0zhGSJEk+dC17ABsNAuUuNQ/xwxB39O0kFcTT17+zBNgJG5sCj+09DiW2LjTgWcltyqVjYDRHPE8HdcMbw85CdqqhIHb+DoZargk5GgyHo6nczu8uH27vnJBcYKyDLIg6otIw0h6uZ5zCeT3+3UCzILfc8135M6DFmJEzghALiNG6Vlr4Ye3u7b+M1FShuVrgBeWMFe4hl7Teukrk47/NVTRHe7wIRMRYjM2kf63PGqQSdWonOwYqRiV0zBh3ZortIxpEDaBFgVqRAJRwNVQWADFcCZgtk9qLImLmu6fh90nH80CoQ+XV2Tig0H1B2tNlR83Aswxz/QIMMSBzITLz4jQ8ZUOM7aFrVEtL9VVHZ0EzZU2QX8xjaMEqgDkD8oyhvJClWerHpamI1me5gXdkdSE5oUEFGLnax9rNN23AYG1/bHxTRTiE1/VteNo+1d9Co4weFMmaI0nVA52jjeHI1LChSj/KVU7jYT+Ef03YAX2/uzaZK0cLBeyqNE2croBtG1xSGBbnNBvuvyM0Tj8T3V5el3dUwOmdJumaqUxk6P+ne4ft1PDBOkshWyRa0rAmLe2pgtuDQitVx7C8cZM1+UXWnUViFnCiaCqSd0UQpochhNpRm4RnvbLTu8duJm7SJB6WE0jVlNbIfjA/mz0A0aEXxZOs3FTZ03d1zbVBhRPnIFNcbMZmX0ZAG8i2UVNvxOXct9tbHzIq1Q6cGeyKirz1tL4a/jzhSAW9wBsh2Zj0hr4t9YmUviaLLFwE0qo1Hu1PZxPYRnonhkASFEttuxCi7Zn63+15ZbO3ecREpXOAU2ih283ragJ3GsiH+FAIFyzV1oRXVLvLiFOk/pUfXlOHmRFaJ6SpLL9v9yk9ueeNrj0mZ3aSxP3UA=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"symbol\":\"WIF\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_474472097226316918",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"symbol\":\"SOL\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_474472097226313735",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798577732,
+          "id": "AR40a9ODPcDNm9cPxtncuQY",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 37,
+            "prompt_tokens": 494,
+            "total_tokens": 670
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "ErsFCrgFAVjVB3uvqCzH4HC1OXumVrybpRJPoHz6vRVvxc+y38KQ80NsfVCbyhskkGx+jcr7fLeJcuKqAQGQxmYgHa1DTgjK/OwWsgveqNcE7J8NNIrz+v+WZLoJ247iFK8bXNaf9NeYAwbyHIY4HaM9/R6LMEBIAd5VLv+JTVcipLwSyI60BYGjxp4WrSy6ZB/AfXhDgEunZzqbrqPoANcslXGnJ4vusSbvALLZwB0PNeZWls0TqRDkVZTOqjCLSClbYBp/2iSGFYcP5CKqbHpTsUWXzus+fRR+4WWO6NYFOMLrYJN5f4RIebgQn264LqGv5OO+Zevp15purz6oV60BYMAWLMJeIE0kkjbAhuGb23/Y/46Hm99a5J/GylpeareosNncemu5qJnW4ZflxP91/NKtgh5bgisXmo2zBKnNqaGiGDsNr0ZrnYt1V5xyEIwsXEz7GYXq1egISb1KqXbqTWoTQGIFjhuGx++vVG0S/60dbk/QyUmCgb2vWq9+Cii/ajkPaFmcYbswOwZOsTofZoh2Tz0+vbArOhBnHJevABKigTEWBUmFK5cPUa89mgtWosdvYxi7OHFi3x3szTAcL5zkxZ8JnObezo3c5W71oshAgHwybNRp7b6SPRnRTrrY32SpKF1v6xixSF1Om8mIXiqJhFvgCEfdOjIhxi+owjAHI8oYcRKw78VaHnklBk8MYFx3E4Bluce32RCJrey2k7zjmEF7P0t8yI32If5/opPYfZ3tp5zh0Stu9nA9NJmKIkbnelghI9ojs2J0ZKVWAoGOZ9P7q1xQp3SYD/n9g9Anyin1i0KCpCEkDSasSThcGZU+ZyjRYjgI6xLpS0F1viSZMv2L4198WbrTrQp3cfKBsEPuvm+5HmfGAYyXhGhZEMhTEsFyfIqpGY4gC7PgRv3AWsj0pKcalOSi"
+                      }
+                    },
+                    "function": {
+                      "arguments": "{}",
+                      "name": "list_dexes"
+                    },
+                    "id": "call_11388582305171344076",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_11388582305171342251",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798577754,
+          "id": "UB40a9fhGobXm9cP__O84A0",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 118,
+            "prompt_tokens": 805,
+            "total_tokens": 1143
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EogDCoUDAVjVB3tMJJ2JD6MXDET5IZkdPN4zqgGnW5/BcM3UoXi+UUCG8iWL2YtNov9e0AOiowQvI/p12Eu5RR6XTRFezmL4M9U0lPnIE66U3uepBSwLU34+GRvhsB5/4Z4OgwPEQLSX61uTTcp1IECCG2BJJIzzFXGBe3ll4HHCUsvrvvWVfvpTrGZVQrPwC5oqj5NcvgVoQeubtHrEfsZPfXdWce8MFmAqqqAUQywg2CnsWYfr5Jxy1Tgn95emWNPZ0CroyIQQ/xuzuKt/7V+TISchDbWaFNg+Qn3+fP0SXPgzuxyFdTWDci+THTy4DnxqgQsupdjJjmh2pt+oZqj6Tm6NJXiIn1E83hJKf/tu1U+2gYvZerQj4JfxrkinCbrDNUgy/6tluBiA81zt9UY0+B0p4afeLZjUd38wcoBLB8TKIXYgKwnPQjBUfcvmDBL0yTl8RzDIZdeyRU9cv8w65Fo4mwk7Ny+MQbLSwBBRvdbsOCzX7l8QGm5FoLI4JP92hA08WlxX49M="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"dex\":\"Raydium\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_6057818424907069350",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000,\"dex\":\"Raydium CLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_6057818424907068583",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"dex\":\"Whirlpool\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"amount\":150000000}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_6057818424907067816",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"amount\":150000000,\"dex\":\"Meteora DLMM\",\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_6057818424907071145",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798577777,
+          "id": "Zh40a9qdFeW4jdoPwsJP",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 464,
+            "prompt_tokens": 1269,
+            "total_tokens": 1783
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EpQFCpEFAVjVB3uWYkAUG0Ar/MSgXCjfWHaWShkOzzMRPCuzWtPhG6nKkVSHfO9wLbrdowlpLVBQOuQFEYTD7mPKWdEZL8dG4WLLdWNhRMlfindhf33IyZbw9Z5tN3Euh8DPT5T3SGz5UDp59D374NezB5qZChN1lghWMuSgADlLsKoIhUkKacaSrOYV8y9H0XuL/4uU6Sxpu1DLSAV8JnLW27KL4GArLC03bLaliyh5Lz4G7BA3neuac6ZaMShkEY7MYllllUHbTwk18bEUp44IgemBC3Dk507M5xHRdrvNum0whTquUEiXgpYdQncUS3qUZkG8YLRmtocOhKtUo51gYhwXIBMXkuFzVv9r4CmxL63d6ctOPE36Q/cMg57UwnZsPiC79ypX9QvCN6S80ly8VV7+XsFOMGlVuqLYdAhS2PES4XXsVlK7wHsBso7iWulDnjNxxB00Zxe7n7QM5z5y/2cqUu9VpjTv/VpoUTbEi/O2vkXxikRtzjZnYJcpDs44uwU15U9hpgrQqoPdPyNXA9UjZaHJCDPP0LCaqYAiziuuqljCe6XaOSClFA1oIXYPjVAcyx8eHybsmxY0g+rDK6BJ3D/SoLK/rWiv2dLbQR8wj2HXoP72BJ/+B9WcYU3j7uGosdiEXCqPS9EDbiZHYE6qKL7t9sXE0jBo1pf/eD+OjftJdnRi2ks5E4ddp+sHL83DbGQ7i0NJ7sYaoFI99knly7U1THn+IGEJqrxrNryW7ActVuTvkBjLpZu5ohLjYeACiQJoHi9+DMHPPpuw2LCX6+Sdx5fFe2X8uuGF9Y/kwZwy3bGigni0bfilYIi6hoaq8YuibYgcAmvjvdp6nnpPZHCvZ9mK+maqEt+unoSAllqB"
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"output_mint\":\"So11111111111111111111111111111111111111112\",\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_5333656492229064657",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798577878,
+          "id": "kR40a93RMu_MjdoP7fjxmAQ",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 107,
+            "prompt_tokens": 2028,
+            "total_tokens": 2278
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EpEHCo4HAVjVB3s0zLaUBAnQ66MQQB8iyKMFXCNbH8obxDh4UCCGlrz8DtwG7IzkrHCCGtesy0EC0i2o9W5Ja5B7+gmDFH2K3BdueIbV8HPIz3j7Ezi5Z1AfWvgimsqbPIOT1LwenvTDlUUKFpgw5QQcLunJkyQHBWI557GnTL5L6q6Hp/0EKN14v6IhpYt9IVLWjz0rDomrDd7eTAlQ9+FzGd1xV5rvyKq2yd0ZtF6GLotpKuvi97OWrOuwizZlAIFBJS7oQFSU7yQeKlK/wVBvZ9YXkkqk0d2H3Ul4vQTnJSiFhsL7H2LSi5CZf/qdC5433H2YIVbJ5wNlI/HsqFG4Q0UXaZNZJLv4SJiujd0OohpWirCDkp5vi2d/3aWsP6fsx/fhYlMdzl2AsZqEBqTZf4iUT2RGz4GaAbL9n8TEkw2egHJk+ZOvlite/+O6Uiv1Mezur4CM1tMKYPO9HP9mOB2YKqCe3HzFrF2QsUheT4sH5A8U1/7gkpbHHqyMwjtoVAAWcmqtaYHRfx3eT+3w2xHXu7UcBnStFDNcua64T0uGNXpeu/KoorX928Lr2cWuMrB9j53AMpncqhJvcCJyeQe0uMyPb91WlU1nUsvUM61XgQnp4xmAxKnoADeHgRUyzP2TsC71Nh2eJGsTUq2LXYnVNDZ9xOkhxLrhzN7aoLfjsEdIbesMEmQoej9e+w/RA3OShhyyrJd+SIQcwq1ADOvWFLGMeKh8yrh9gAzElS3fLiUzcoCRe/2grooxRb0at5uHxkSYqXbxfKaCpZNk21FUouDDHRZbKRmkBtd6QYAin40ZjIFDvR1xy4rq/9//vI0s2t9W1qYUdhTERHyBXDaSVuGsvTbQHVY5vdPOLbcXv9P1CTPmPiNJBN86K+QX7M44HiVnItZYJAEOhLT1EsIErFgTDX8U8Qj/NSDeQxtkj0viAnyR1wVNLfIrAFopQ+NH/HjG6IKSMzMyCPSwiFmuwelv24jQjljAZ6hf2Ze+aON47IFfMIyhvwvB8d8ShnKE+yqUI6iiNFg9G9n8/2VU9K2dtkHdirCDV5CkPdmvZ8smBhG2rl4zq0qgymVEWvY2nP2a38oHZJRykks/bni4poqlTmknRJ0YCq3TaSSmY4Prz7H/7B0JXsglU88rdxpA1pzRhzl1bJm0c6nS0lI1em5Bxv7i6Xp6Fnp7+POJkKEkyK2LaQ5quMlGREDEcQ=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}",
+                      "name": "submit_answer"
+                    },
+                    "id": "call_14521438620934246542",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798577910,
+          "id": "4h40a8jyD47v0PEP9PSgqAw",
+          "model": "gemini-3.5-flash",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 32,
+            "prompt_tokens": 2363,
+            "total_tokens": 2702
+          }
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    },
+    {
+      "model": "gptoss",
+      "modelId": "openai/gpt-oss-120b",
+      "answer": 0.289291394,
+      "route": "Whirlpool",
+      "status": "answered",
+      "steps": 4,
+      "latency": 26.0,
+      "cost": 0.0,
+      "tokens": [
+        3040,
+        751
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"WIF\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 150000000, input_mint: \"EKpQGS…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "tool",
+          "x": "list_dexes({ })"
+        },
+        {
+          "t": "result",
+          "x": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "t": "answer",
+          "x": "0.289291394 SOL via Whirlpool"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_367ed462-72b9-45dd-b351-bdcb6a321e1b",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"WIF\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_367ed462-72b9-45dd-b351-bdcb6a321e1b",
+          "content": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_ef758dd9-7f29-45ff-b30c-0a96e756f788",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"SOL\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_ef758dd9-7f29-45ff-b30c-0a96e756f788",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_f80a6942-44ba-49c3-b18a-02ac8b059f21",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_f80a6942-44ba-49c3-b18a-02ac8b059f21",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_45a2b979-ad6c-4daf-975d-ed3dd3d263bc",
+              "type": "function",
+              "function": {
+                "name": "list_dexes",
+                "arguments": "{}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_45a2b979-ad6c-4daf-975d-ed3dd3d263bc",
+          "content": "{\"dexes\": [\"Raydium\", \"Raydium CLMM\", \"Whirlpool\", \"Meteora DLMM\"]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "fc_a2e68107-efa0-45dd-8123-da77e7af2edf",
+              "type": "function",
+              "function": {
+                "name": "submit_answer",
+                "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "fc_a2e68107-efa0-45dd-8123-da77e7af2edf",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "id": "chatcmpl-26e3b039-b7d8-4b0e-9e56-0976912277f5",
+          "object": "chat.completion",
+          "created": 1798577910,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find best route from WIF token to SOL. Input: 150 WIF. Need token info for WIF and SOL. Use get_token_info. Then get_quote for various DEXes? We can try without restricting dex to get best aggregator. Use direct_only false. Amount raw = 150 * 10^decimals of WIF. Need decimals. Let's query.",
+                "tool_calls": [
+                  {
+                    "id": "fc_367ed462-72b9-45dd-b351-bdcb6a321e1b",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"WIF\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.004810356,
+            "prompt_tokens": 447,
+            "prompt_time": 0.009933208,
+            "completion_tokens": 110,
+            "completion_time": 0.181080547,
+            "total_tokens": 557,
+            "total_time": 0.191013755,
+            "completion_tokens_details": {
+              "reasoning_tokens": 81
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_b122d113d3",
+          "x_groq": {
+            "id": "req_01mb1shwhceqvv4nxx0adaa5zg",
+            "seed": 668146015
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-b0178d06-7804-497b-abc8-11bad69f7a92",
+          "object": "chat.completion",
+          "created": 1798577916,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We have WIF token with 6 decimals. Need to swap 150 WIF to SOL. Need SOL mint address and decimals. Let's get token info for SOL.",
+                "tool_calls": [
+                  {
+                    "id": "fc_ef758dd9-7f29-45ff-b30c-0a96e756f788",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"SOL\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.181972625,
+            "prompt_tokens": 524,
+            "prompt_time": 0.012218983,
+            "completion_tokens": 57,
+            "completion_time": 0.077752508,
+            "total_tokens": 581,
+            "total_time": 0.089971491,
+            "completion_tokens_details": {
+              "reasoning_tokens": 35
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_af78941f80",
+          "x_groq": {
+            "id": "req_01mb1sj2n0exh9e8ch602bpkbz",
+            "seed": 562420603
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-b7437a12-4999-450e-b5b9-ba3268694566",
+          "object": "chat.completion",
+          "created": 1798577923,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We need to find best route from WIF to SOL using Jupiter aggregator. We have 150 WIF. WIF decimals 6, so raw amount = 150 * 10^6 = 150,000,000.\n\nWe need to query get_quote for various DEXes? We can let aggregator find best. Use get_quote without dex restriction. Input mint WIF, output SOL. Provide amount raw.\n\nLet's call get_quote.",
+                "tool_calls": [
+                  {
+                    "id": "fc_f80a6942-44ba-49c3-b18a-02ac8b059f21",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.0047581,
+            "prompt_tokens": 583,
+            "prompt_time": 0.007862542,
+            "completion_tokens": 180,
+            "completion_time": 0.24984524,
+            "total_tokens": 763,
+            "total_time": 0.257707782,
+            "prompt_tokens_details": {
+              "cached_tokens": 256
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 91
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_b122d113d3",
+          "x_groq": {
+            "id": "req_01mb1sj8tveeeve18ar4v3zv1t",
+            "seed": 889028183
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-cc48d87d-a7e9-482e-a8d8-d8bae4d17745",
+          "object": "chat.completion",
+          "created": 1798577929,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We have a quote: 150 WIF (6 decimals) = raw 150,000,000. Output outAmount raw = 289,291,394 (SOL smallest unit, 9 decimals). Convert to SOL: 289,291,394 / 1e9 = 0.289291394 SOL. The question: \"find the route that returns the most SOL\". We only did a default quote (full aggregator). Could there be better route via specific DEX? We can list dexes.",
+                "tool_calls": [
+                  {
+                    "id": "fc_45a2b979-ad6c-4daf-975d-ed3dd3d263bc",
+                    "type": "function",
+                    "function": {
+                      "name": "list_dexes",
+                      "arguments": "{}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.215698039,
+            "prompt_tokens": 717,
+            "prompt_time": 0.016325574,
+            "completion_tokens": 125,
+            "completion_time": 0.17606083,
+            "total_tokens": 842,
+            "total_time": 0.192386404,
+            "completion_tokens_details": {
+              "reasoning_tokens": 106
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_2247b7f56b",
+          "x_groq": {
+            "id": "req_01mb1sjf02erbvatfrvxjm42p0",
+            "seed": 479950775
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-037a01e0-9e56-4555-a83e-cee32126202c",
+          "object": "chat.completion",
+          "created": 1798577936,
+          "model": "openai/gpt-oss-120b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "reasoning": "We have a quote: swapping 150 WIF (150 * 10^6 = 150,000,000 raw) to SOL yields outAmount 289,291,394 raw units. SOL decimals 9, so that's 0.289291394 SOL? Wait raw units: 289,291,394 / 1e9 = 0.289291394 SOL. The question: \"Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers.\" Whole SOL? They want the amount in whole SOL units, not raw, but \"exactly as quoted\" suggests we should give the decimal amount (like 0.289291394) but they say whole SOL (not raw units). \"Whole SOL\" could mean the amount in SOL units (including fractional) but not raw. So we should output 0.289291394. They say \"do not round\". So we give that exact decimal.\n\nNow need route description: \"Whirlpool\". So route: \"Whirlpool\". Provide amount: 0.289291394.\n\nNow call submit_answer.",
+                "tool_calls": [
+                  {
+                    "id": "fc_a2e68107-efa0-45dd-8123-da77e7af2edf",
+                    "type": "function",
+                    "function": {
+                      "name": "submit_answer",
+                      "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.213058847,
+            "prompt_tokens": 769,
+            "prompt_time": 0.018158956,
+            "completion_tokens": 279,
+            "completion_time": 0.358745149,
+            "total_tokens": 1048,
+            "total_time": 0.376904105,
+            "completion_tokens_details": {
+              "reasoning_tokens": 241
+            }
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_0709a64482",
+          "x_groq": {
+            "id": "req_01mb1sjn9ze3v8f7r7m00s44fy",
+            "seed": 2111384851
+          },
+          "service_tier": "on_demand"
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    },
+    {
+      "model": "qwen",
+      "modelId": "qwen/qwen3.8-27b",
+      "answer": 0.28929139,
+      "route": "WIF -> SOL via Whirlpool (100%)",
+      "status": "answered",
+      "steps": 3,
+      "latency": 19.5,
+      "cost": 0.0,
+      "tokens": [
+        2873,
+        249
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"WIF\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ amount: 150000000, input_mint: \"EKpQGS…\", output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "answer",
+          "x": "0.28929139 SOL via WIF -> SOL via Whirlpool (100%)"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "0t1j1nrjg",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"WIF\"}"
+              }
+            },
+            {
+              "id": "4e48jjvmw",
+              "type": "function",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\":\"SOL\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "0t1j1nrjg",
+          "content": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "4e48jjvmw",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "w4zzvy6h5",
+              "type": "function",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "w4zzvy6h5",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "7w8r8yjc5",
+              "type": "function",
+              "function": {
+                "name": "submit_answer",
+                "arguments": "{\"amount\":0.28929139,\"route\":\"WIF -\\u003e SOL via Whirlpool (100%)\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "7w8r8yjc5",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "id": "chatcmpl-ef871901-09ec-4683-808f-5e8f8d99cf14",
+          "object": "chat.completion",
+          "created": 1798577942,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "0t1j1nrjg",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"WIF\"}"
+                    }
+                  },
+                  {
+                    "id": "4e48jjvmw",
+                    "type": "function",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\":\"SOL\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.028533939,
+            "prompt_tokens": 755,
+            "prompt_time": 0.05338449,
+            "completion_tokens": 56,
+            "completion_time": 0.158386198,
+            "total_tokens": 811,
+            "total_time": 0.211770688
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_fea14bdc83",
+          "x_groq": {
+            "id": "req_01mb1sjvsfenft9dex0e9q0dr4",
+            "seed": 1972542340
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-a3e9e9ad-fe17-4d4c-be5b-442e3ba98347",
+          "object": "chat.completion",
+          "created": 1798577949,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "w4zzvy6h5",
+                    "type": "function",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"amount\":150000000,\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"output_mint\":\"So11111111111111111111111111111111111111112\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.031187618,
+            "prompt_tokens": 946,
+            "prompt_time": 0.073825884,
+            "completion_tokens": 133,
+            "completion_time": 0.493183238,
+            "total_tokens": 1079,
+            "total_time": 0.567009122
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_c14f15bfae",
+          "x_groq": {
+            "id": "req_01mb1sk1y3erka4m8nxnh1x0rx",
+            "seed": 368327175
+          },
+          "service_tier": "on_demand"
+        },
+        {
+          "id": "chatcmpl-c86a3947-cc31-4e3f-9463-aaf137192b17",
+          "object": "chat.completion",
+          "created": 1798577955,
+          "model": "qwen/qwen3.8-27b",
+          "choices": [
+            {
+              "index": 0,
+              "message": {
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "id": "7w8r8yjc5",
+                    "type": "function",
+                    "function": {
+                      "name": "submit_answer",
+                      "arguments": "{\"amount\":0.28929139,\"route\":\"WIF -\\u003e SOL via Whirlpool (100%)\"}"
+                    }
+                  }
+                ]
+              },
+              "logprobs": null,
+              "finish_reason": "tool_calls"
+            }
+          ],
+          "usage": {
+            "queue_time": 0.258879361,
+            "prompt_tokens": 1172,
+            "prompt_time": 0.084475972,
+            "completion_tokens": 60,
+            "completion_time": 0.165521172,
+            "total_tokens": 1232,
+            "total_time": 0.249997144
+          },
+          "usage_breakdown": null,
+          "system_fingerprint": "fp_8bf1a8fb13",
+          "x_groq": {
+            "id": "req_01mb1sk8dvea2b0jg79tp4nd1d",
+            "seed": 392236170
+          },
+          "service_tier": "on_demand"
+        }
+      ],
+      "delta": -1.382688901521411e-06,
+      "pass": true
+    },
+    {
+      "model": "nemotron",
+      "modelId": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "answer": 0.289291394,
+      "route": "Whirlpool",
+      "status": "answered",
+      "steps": 3,
+      "latency": 16.9,
+      "cost": 0.0,
+      "tokens": [
+        3989,
+        793
+      ],
+      "trace": [
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"WIF\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"EKpQGS…\", output_mint: \"So1111…\", amount: 150000000 })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "answer",
+          "x": "0.289291394 SOL via Whirlpool"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "type": "function",
+              "index": 0,
+              "id": "call-86169984-9420-4362-b3b9-86f3ab08da6c",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\": \"WIF\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call-86169984-9420-4362-b3b9-86f3ab08da6c",
+          "content": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "type": "function",
+              "index": 0,
+              "id": "call-c7db1642-4b5b-4af7-bb42-66236ff520ac",
+              "function": {
+                "name": "get_token_info",
+                "arguments": "{\"symbol\": \"SOL\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call-c7db1642-4b5b-4af7-bb42-66236ff520ac",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "type": "function",
+              "index": 0,
+              "id": "call-6d679d34-9110-41ae-a469-9f99c213764e",
+              "function": {
+                "name": "get_quote",
+                "arguments": "{\"input_mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"output_mint\": \"So11111111111111111111111111111111111111112\", \"amount\": 150000000}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call-6d679d34-9110-41ae-a469-9f99c213764e",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "type": "function",
+              "index": 0,
+              "id": "call-32c00baa-b32d-40bb-8b73-5c0f9aa6ebf1",
+              "function": {
+                "name": "submit_answer",
+                "arguments": "{\"amount\": 0.289291394, \"route\": \"Whirlpool\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call-32c00baa-b32d-40bb-8b73-5c0f9aa6ebf1",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "id": "gen-1798577955-hwhIBmxDb9MyCKeq5318",
+          "object": "chat.completion",
+          "created": 1798577955,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "provider": "Nvidia",
+          "system_fingerprint": null,
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "logprobs": null,
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls",
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "reasoning": "The user wants to find the best route to swap 150 WIF to SOL on Solana, using the provided tools. I need to:\n1. Get the token info for WIF and SOL to get their mint addresses and decimals\n2. Get quotes from Jupiter aggregator (and possibly specific DEXes) to find the route that returns the most SOL\n3. Report the quoted output amount in whole SOL (not raw units), before any slippage tolerance\n4. Call submit_answer with the amount and route description\n\nLet me start by getting token info for WIF and SOL.",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "index": 0,
+                    "id": "call-86169984-9420-4362-b3b9-86f3ab08da6c",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\": \"WIF\"}"
+                    }
+                  }
+                ],
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "The user wants to find the best route to swap 150 WIF to SOL on Solana, using the provided tools. I need to:\n1. Get the token info for WIF and SOL to get their mint addresses and decimals\n2. Get quotes from Jupiter aggregator (and possibly specific DEXes) to find the route that returns the most SOL\n3. Report the quoted output amount in whole SOL (not raw units), before any slippage tolerance\n4. Call submit_answer with the amount and route description\n\nLet me start by getting token info for WIF and SOL.",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 816,
+            "completion_tokens": 151,
+            "total_tokens": 967,
+            "cost": 0,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0,
+              "upstream_inference_prompt_cost": 0,
+              "upstream_inference_completions_cost": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 124,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "id": "gen-1798577960-1Pou4rEw7Oc1HiAip9KK",
+          "object": "chat.completion",
+          "created": 1798577960,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "provider": "Nvidia",
+          "system_fingerprint": null,
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "logprobs": null,
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls",
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "reasoning": "Now I need to get the SOL token info. Let me check what the SOL mint address is. SOL is the native token, so its mint is typically \"So11111111111111111111111111111111111111112\" with 9 decimals. Let me verify by getting a quote.",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "index": 0,
+                    "id": "call-c7db1642-4b5b-4af7-bb42-66236ff520ac",
+                    "function": {
+                      "name": "get_token_info",
+                      "arguments": "{\"symbol\": \"SOL\"}"
+                    }
+                  }
+                ],
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "Now I need to get the SOL token info. Let me check what the SOL mint address is. SOL is the native token, so its mint is typically \"So11111111111111111111111111111111111111112\" with 9 decimals. Let me verify by getting a quote.",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 914,
+            "completion_tokens": 116,
+            "total_tokens": 1030,
+            "cost": 0,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0,
+              "upstream_inference_prompt_cost": 0,
+              "upstream_inference_completions_cost": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 89,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "id": "gen-1798577966-rcz1T1JCW28YvUNWHlHS",
+          "object": "chat.completion",
+          "created": 1798577966,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "provider": "Nvidia",
+          "system_fingerprint": null,
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "logprobs": null,
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls",
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "reasoning": "Now I have the mint addresses and decimals:\n- WIF: EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm, 6 decimals\n- SOL: So11111111111111111111111111111111111111112, 9 decimals\n\nI need to convert 150 WIF to raw units (smallest units). Since WIF has 6 decimals, 150 WIF = 150 * 10^6 = 150,000,000 raw units.\n\nLet me get a quote from Jupiter aggregator (without specifying a DEX to get the best route across all DEXes).",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "index": 0,
+                    "id": "call-6d679d34-9110-41ae-a469-9f99c213764e",
+                    "function": {
+                      "name": "get_quote",
+                      "arguments": "{\"input_mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"output_mint\": \"So11111111111111111111111111111111111111112\", \"amount\": 150000000}"
+                    }
+                  }
+                ],
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "Now I have the mint addresses and decimals:\n- WIF: EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm, 6 decimals\n- SOL: So11111111111111111111111111111111111111112, 9 decimals\n\nI need to convert 150 WIF to raw units (smallest units). Since WIF has 6 decimals, 150 WIF = 150 * 10^6 = 150,000,000 raw units.\n\nLet me get a quote from Jupiter aggregator (without specifying a DEX to get the best route across all DEXes).",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 1018,
+            "completion_tokens": 326,
+            "total_tokens": 1344,
+            "cost": 0,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0,
+              "upstream_inference_prompt_cost": 0,
+              "upstream_inference_completions_cost": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 193,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "id": "gen-1798577971-FEHgg0YXEHjhi0p7ucvC",
+          "object": "chat.completion",
+          "created": 1798577971,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+          "provider": "Nvidia",
+          "system_fingerprint": null,
+          "service_tier": null,
+          "choices": [
+            {
+              "index": 0,
+              "logprobs": null,
+              "finish_reason": "tool_calls",
+              "native_finish_reason": "tool_calls",
+              "message": {
+                "role": "assistant",
+                "content": null,
+                "refusal": null,
+                "reasoning": "The quote shows:\n- Input: 150,000,000 raw WIF (which is 150 WIF with 6 decimals)\n- Output: 289,291,394 raw SOL (which is 0.289291394 SOL with 9 decimals)\n- Route: Whirlpool (100%)\n\nI need to report the quoted output amount in whole SOL units (not raw units), exactly as quoted. So 289,291,394 raw SOL = 0.289291394 SOL.\n\nThe route is Whirlpool.\n\nLet me submit the answer.",
+                "tool_calls": [
+                  {
+                    "type": "function",
+                    "index": 0,
+                    "id": "call-32c00baa-b32d-40bb-8b73-5c0f9aa6ebf1",
+                    "function": {
+                      "name": "submit_answer",
+                      "arguments": "{\"amount\": 0.289291394, \"route\": \"Whirlpool\"}"
+                    }
+                  }
+                ],
+                "reasoning_details": [
+                  {
+                    "type": "reasoning.text",
+                    "text": "The quote shows:\n- Input: 150,000,000 raw WIF (which is 150 WIF with 6 decimals)\n- Output: 289,291,394 raw SOL (which is 0.289291394 SOL with 9 decimals)\n- Route: Whirlpool (100%)\n\nI need to report the quoted output amount in whole SOL units (not raw units), exactly as quoted. So 289,291,394 raw SOL = 0.289291394 SOL.\n\nThe route is Whirlpool.\n\nLet me submit the answer.",
+                    "format": "unknown",
+                    "index": 0
+                  }
+                ]
+              }
+            }
+          ],
+          "usage": {
+            "prompt_tokens": 1241,
+            "completion_tokens": 200,
+            "total_tokens": 1441,
+            "cost": 0,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0,
+              "upstream_inference_prompt_cost": 0,
+              "upstream_inference_completions_cost": 0
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 152,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    },
+    {
+      "model": "gemma",
+      "modelId": "gemma-4-31b-it",
+      "answer": 0.289291394,
+      "route": "Whirlpool",
+      "status": "answered",
+      "steps": 3,
+      "latency": 612.8,
+      "cost": 0.0,
+      "tokens": [
+        2546,
+        269
+      ],
+      "trace": [
+        {
+          "t": "think",
+          "x": "<thought>The user wants to find the best route to swap 150 WIF for SOL on Solana. I need to: 1. Get the mint addresses for WIF and SOL. 2. Get a quote for swapping 150 WIF to SOL. 3. The `get_quote` tool requires the amount in the smallest unit (raw integer). I need to find the …"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"WIF\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "t": "tool",
+          "x": "get_token_info({ symbol: \"SOL\" })"
+        },
+        {
+          "t": "result",
+          "x": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "t": "think",
+          "x": "<thought>WIF mint: `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, decimals: 6. SOL mint: `So11111111111111111111111111111111111111112`, decimals: 9. Amount of WIF: 150. Raw amount of WIF = 150 * 10^6 = 150,000,000. Now I will get a quote for swapping 150,000,000 WIF to SOL.</th…"
+        },
+        {
+          "t": "tool",
+          "x": "get_quote({ input_mint: \"EKpQGS…\", amount: 150000000, output_mint: \"So1111…\" })"
+        },
+        {
+          "t": "result",
+          "x": "outAmount 289291394 raw (= 0.289291394 SOL) · impact 0 · Whirlpool 100%"
+        },
+        {
+          "t": "think",
+          "x": "<thought>The `outAmount` is `289291394` in raw SOL units. SOL has 9 decimals. Whole SOL = 289291394 / 10^9 = 0.289291394. The route is \"Whirlpool\". I have the amount and the route. I will now submit the answer.</thought>"
+        },
+        {
+          "t": "answer",
+          "x": "0.289291394 SOL via Whirlpool"
+        }
+      ],
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are an onchain research agent. You can only learn about the world through the tools provided. Work step by step, call tools as needed, and finish by calling submit_answer exactly once."
+        },
+        {
+          "role": "user",
+          "content": "You have 150 WIF on Solana. Using only the provided tools, find the route that returns the most SOL. Report the quoted output amount before any slippage tolerance, in whole SOL (not raw units), exactly as quoted: do not round, do not subtract fees or buffers. Then call submit_answer."
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>The user wants to find the best route to swap 150 WIF for SOL on Solana.\nI need to:\n1. Get the mint addresses for WIF and SOL.\n2. Get a quote for swapping 150 WIF to SOL.\n3. The `get_quote` tool requires the amount in the smallest unit (raw integer). I need to find the decimals for WIF.\n4. I'll use `get_token_info` for both WIF and SOL.\n5. Then I'll call `get_quote` with the raw amount.\n6. Finally, I'll convert the `outAmount` from raw units to whole SOL units using SOL's decimals.\n\nStep 1: Get token info for WIF.\nStep 2: Get token info for SOL.</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"symbol\":\"WIF\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_11999243346819956868",
+              "type": "function"
+            },
+            {
+              "function": {
+                "arguments": "{\"symbol\":\"SOL\"}",
+                "name": "get_token_info"
+              },
+              "id": "call_11999243346819957665",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_11999243346819956868",
+          "content": "{\"symbol\": \"WIF\", \"mint\": \"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\", \"decimals\": 6}"
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_11999243346819957665",
+          "content": "{\"symbol\": \"SOL\", \"mint\": \"So11111111111111111111111111111111111111112\", \"decimals\": 9}"
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>WIF mint: `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, decimals: 6.\nSOL mint: `So11111111111111111111111111111111111111112`, decimals: 9.\n\nAmount of WIF: 150.\nRaw amount of WIF = 150 * 10^6 = 150,000,000.\n\nNow I will get a quote for swapping 150,000,000 WIF to SOL.</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                "name": "get_quote"
+              },
+              "id": "call_16378386739771369747",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_16378386739771369747",
+          "content": "{\"inAmount\": \"150000000\", \"outAmount\": \"289291394\", \"priceImpactPct\": \"0\", \"contextSlot\": 487535054, \"route\": [{\"dex\": \"Whirlpool\", \"percent\": 100}]}"
+        },
+        {
+          "role": "assistant",
+          "content": "<thought>The `outAmount` is `289291394` in raw SOL units.\nSOL has 9 decimals.\nWhole SOL = 289291394 / 10^9 = 0.289291394.\n\nThe route is \"Whirlpool\".\n\nI have the amount and the route. I will now submit the answer.</thought>",
+          "tool_calls": [
+            {
+              "extra_content": {
+                "google": {
+                  "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                }
+              },
+              "function": {
+                "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}",
+                "name": "submit_answer"
+              },
+              "id": "call_6204227347788445030",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_6204227347788445030",
+          "content": "{\"ok\": true}"
+        }
+      ],
+      "raw": [
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>The user wants to find the best route to swap 150 WIF for SOL on Solana.\nI need to:\n1. Get the mint addresses for WIF and SOL.\n2. Get a quote for swapping 150 WIF to SOL.\n3. The `get_quote` tool requires the amount in the smallest unit (raw integer). I need to find the decimals for WIF.\n4. I'll use `get_token_info` for both WIF and SOL.\n5. Then I'll call `get_quote` with the raw amount.\n6. Finally, I'll convert the `outAmount` from raw units to whole SOL units using SOL's decimals.\n\nStep 1: Get token info for WIF.\nStep 2: Get token info for SOL.</thought>",
+                "extra_content": {
+                  "google": {
+                    "thought": true
+                  }
+                },
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"symbol\":\"WIF\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_11999243346819956868",
+                    "type": "function"
+                  },
+                  {
+                    "function": {
+                      "arguments": "{\"symbol\":\"SOL\"}",
+                      "name": "get_token_info"
+                    },
+                    "id": "call_11999243346819957665",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798578021,
+          "id": "PB80a-zhN5DRjdoPtIL90AE",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 37,
+            "prompt_tokens": 494,
+            "total_tokens": 707
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>WIF mint: `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm`, decimals: 6.\nSOL mint: `So11111111111111111111111111111111111111112`, decimals: 9.\n\nAmount of WIF: 150.\nRaw amount of WIF = 150 * 10^6 = 150,000,000.\n\nNow I will get a quote for swapping 150,000,000 WIF to SOL.</thought>",
+                "extra_content": {
+                  "google": {
+                    "thought": true
+                  }
+                },
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"input_mint\":\"EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm\",\"amount\":150000000,\"output_mint\":\"So11111111111111111111111111111111111111112\"}",
+                      "name": "get_quote"
+                    },
+                    "id": "call_16378386739771369747",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798578176,
+          "id": "2B80a4zhFsXKn88P9OKvmA4",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 107,
+            "prompt_tokens": 847,
+            "total_tokens": 1115
+          }
+        },
+        {
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "<thought>The `outAmount` is `289291394` in raw SOL units.\nSOL has 9 decimals.\nWhole SOL = 289291394 / 10^9 = 0.289291394.\n\nThe route is \"Whirlpool\".\n\nI have the amount and the route. I will now submit the answer.</thought>",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "extra_content": {
+                      "google": {
+                        "thought_signature": "EiYKJGUyNDgzMGE3LTVjZDYtNDJmZS05OThiLWVlNTM5ZTcyYjljMw=="
+                      }
+                    },
+                    "function": {
+                      "arguments": "{\"amount\":0.289291394,\"route\":\"Whirlpool\"}",
+                      "name": "submit_answer"
+                    },
+                    "id": "call_6204227347788445030",
+                    "type": "function"
+                  }
+                ]
+              }
+            }
+          ],
+          "created": 1798578585,
+          "id": "dSE0a7XDLo3Cn88PzqjMiAo",
+          "model": "gemma-4-31b-it",
+          "object": "chat.completion",
+          "usage": {
+            "completion_tokens": 125,
+            "prompt_tokens": 1205,
+            "total_tokens": 1330
+          }
+        }
+      ],
+      "delta": 0.0,
+      "pass": true
+    }
+  ]
+}
